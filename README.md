@@ -3,9 +3,17 @@
 Java 25 and Maven backend project for the Sudoku CSP assignment. The GUI is
 intentionally postponed until the backend is implemented.
 
-`Box` defines the 3x3 box operations. `AbstractBox` provides shared validation
-and query behavior; `ArrayBox`, `LongNibbleBox`, and `PairPackedIntBox` provide
-different storage representations. Empty cells are represented by `0`.
+`Sudoku` represents the 9x9 grid as nine `Box` instances. It enforces
+row/column uniqueness, while each box enforces uniqueness within its 3x3 area.
+The `sudoku.properties` file selects the Box storage implementation with
+`box.implementation=array`, `long-nibble`, or `pair-packed-int`. The file is
+read from the process working directory, so the implementation can be changed
+without rebuilding the jar. Set the `sudoku.config` system property to use a
+different configuration-file path. If the file is absent, `array` is used.
+`Box` defines the box operations, including querying missing digits.
+`AbstractBox` provides shared validation and query behavior; `ArrayBox`,
+`LongNibbleBox`, and `PairPackedIntBox` provide different storage
+representations. Empty cells are represented by `0`.
 
 ## Test
 

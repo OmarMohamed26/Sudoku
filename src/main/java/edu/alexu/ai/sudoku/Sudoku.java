@@ -1,0 +1,145 @@
+package edu.alexu.ai.sudoku;
+
+/**
+ * A mutable 9x9 Sudoku grid backed by nine {@link Box} instances.
+ * Each box enforces its own digit uniqueness; this class also enforces
+ * uniqueness across rows and columns.
+ */
+public final class Sudoku {
+    private static final int BOXES_PER_ROW = Box.SIZE;
+    public static final int BOARD_SIZE = BOXES_PER_ROW * Box.SIZE;
+    private static final int BOX_COUNT = BOXES_PER_ROW * BOXES_PER_ROW;
+
+    private final Box[] boxes;
+
+    /** Creates an empty Sudoku grid using the configured Box implementation. */
+    public Sudoku() {
+        BoxFactory boxFactory = BoxFactory.fromConfiguration();
+        boxes = new Box[BOX_COUNT];
+        for (int index = 0; index < BOX_COUNT; index++) {
+            boxes[index] = boxFactory.createBox();
+        }
+    }
+
+    /**
+     * Creates a Sudoku grid from a 9x9 array.
+     * The input is copied, and duplicate digits in any row, column, or box are rejected.
+     *
+     * @param initialCells the cell values, where zero represents an empty cell
+     * @throws IllegalArgumentException if the array has invalid dimensions, values, or duplicates
+     */
+    public Sudoku(int[][] initialCells) {
+        this();
+        validateInitialCells(initialCells);
+        for (int row = 0; row < BOARD_SIZE; row++) {
+            for (int column = 0; column < BOARD_SIZE; column++) {
+                setCell(row, column, initialCells[row][column]);
+            }
+        }
+    }
+
+    /**
+     * Returns the value at a zero-based row and column.
+     *
+     * @throws IndexOutOfBoundsException if either coordinate is outside 0 to 8
+     */
+    public int getCell(int row, int column) {
+        checkCoordinates(row, column);
+        return boxFor(row, column).getCell(localCoordinate(row), localCoordinate(column));
+    }
+
+    /**
+     * Sets a cell to zero or to a digit not already present in its row, column, or box.
+     *
+     * @throws IndexOutOfBoundsException if either coordinate is outside 0 to 8
+     * @throws IllegalArgumentException  if the value is outside 0 to 9 or violates Sudoku rules
+     */
+    public void setCell(int row, int column, int value) {
+        checkCoordinates(row, column);
+        if (value < Box.EMPTY || value > Box.MAX) {
+            throw new IllegalArgumentException(
+                    "A cell value must be between " + Box.EMPTY + " and " + Box.MAX + ".");
+        }
+
+        if (value != Box.EMPTY
+                && (digitAppearsInRow(row, column, value)
+                || digitAppearsInColumn(row, column, value))) {
+            throw new IllegalArgumentException("A digit cannot appear more than once in a row or column.");
+        }
+
+        boxFor(row, column).setCell(localCoordinate(row), localCoordinate(column), value);
+    }
+
+    /** Returns the number of empty cells in the grid. */
+    public int emptyCellCount() {
+        int count = 0;
+        for (Box box : boxes) {
+            count += box.emptyCellCount();
+        }
+        return count;
+    }
+
+    /**
+     * Returns the digits missing from the box at the given zero-based box coordinates.
+     *
+     * @throws IndexOutOfBoundsException if either box coordinate is outside 0 to 2
+     */
+    public int[] missingDigitsInBox(int boxRow, int boxColumn) {
+        checkBoxCoordinates(boxRow, boxColumn);
+        return boxFor(boxRow * Box.SIZE, boxColumn * Box.SIZE).missingDigits();
+    }
+
+    private boolean digitAppearsInRow(int row, int excludedColumn, int digit) {
+        for (int column = 0; column < BOARD_SIZE; column++) {
+            if (column != excludedColumn && getCell(row, column) == digit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean digitAppearsInColumn(int excludedRow, int column, int digit) {
+        for (int row = 0; row < BOARD_SIZE; row++) {
+            if (row != excludedRow && getCell(row, column) == digit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Box boxFor(int row, int column) {
+        int boxRow = row / Box.SIZE;
+        int boxColumn = column / Box.SIZE;
+        return boxes[boxRow * BOXES_PER_ROW + boxColumn];
+    }
+
+    private static int localCoordinate(int coordinate) {
+        return coordinate % Box.SIZE;
+    }
+
+    private static void validateInitialCells(int[][] initialCells) {
+        if (initialCells == null || initialCells.length != BOARD_SIZE) {
+            throw new IllegalArgumentException("A Sudoku grid must have exactly " + BOARD_SIZE + " rows.");
+        }
+        for (int[] row : initialCells) {
+            if (row == null || row.length != BOARD_SIZE) {
+                throw new IllegalArgumentException(
+                        "Each Sudoku row must contain exactly " + BOARD_SIZE + " cells.");
+            }
+        }
+    }
+
+    private static void checkCoordinates(int row, int column) {
+        if (row < 0 || row >= BOARD_SIZE || column < 0 || column >= BOARD_SIZE) {
+            throw new IndexOutOfBoundsException(
+                    "Row and column must be between 0 and " + (BOARD_SIZE - 1) + ".");
+        }
+    }
+
+    private static void checkBoxCoordinates(int boxRow, int boxColumn) {
+        if (boxRow < 0 || boxRow >= BOXES_PER_ROW || boxColumn < 0 || boxColumn >= BOXES_PER_ROW) {
+            throw new IndexOutOfBoundsException(
+                    "Box row and column must be between 0 and " + (BOXES_PER_ROW - 1) + ".");
+        }
+    }
+}
