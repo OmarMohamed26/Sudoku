@@ -28,6 +28,19 @@ public abstract class AbstractBox implements Box {
     }
 
     @Override
+    public final int[] missingDigits() {
+        int presentDigits = presentDigitsMaskUnchecked();
+        int[] missingDigits = new int[MAX - Integer.bitCount(presentDigits)];
+        int missingIndex = 0;
+        for (int digit = 1; digit <= MAX; digit++) {
+            if ((presentDigits & (1 << digit)) == 0) {
+                missingDigits[missingIndex++] = digit;
+            }
+        }
+        return missingDigits;
+    }
+
+    @Override
     public final int emptyCellCount() {
         return countEmptyCellsUnchecked();
     }
@@ -53,6 +66,21 @@ public abstract class AbstractBox implements Box {
             }
         }
         return false;
+    }
+
+    /**
+     * Collects present digits in a bit mask, with bit {@code n} representing digit {@code n}.
+     * Subclasses may override this to scan packed storage more efficiently.
+     */
+    protected int presentDigitsMaskUnchecked() {
+        int presentDigits = 0;
+        for (int index = 0; index < CELL_COUNT; index++) {
+            int digit = readCellAt(index);
+            if (digit != EMPTY) {
+                presentDigits |= 1 << digit;
+            }
+        }
+        return presentDigits;
     }
 
     /**

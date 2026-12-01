@@ -2,6 +2,7 @@ package edu.alexu.ai.sudoku;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -38,6 +39,21 @@ abstract class AbstractBoxTest {
 
         assertFalse(box.containsDigit(7));
         assertEquals(Box.CELL_COUNT, box.emptyCellCount());
+    }
+
+    @Test
+    void reportsMissingDigitsInAscendingOrderAndUpdatesAfterMutations() {
+        Box box = createBox();
+        assertArrayEquals(new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}, box.missingDigits());
+
+        box = createBox(new int[]{1, 0, 0, 0, 5, 0, 0, 0, 9});
+        assertArrayEquals(new int[]{2, 3, 4, 6, 7, 8}, box.missingDigits());
+
+        box.setCell(0, 0, Box.EMPTY);
+        assertArrayEquals(new int[]{1, 2, 3, 4, 6, 7, 8}, box.missingDigits());
+
+        box.setCell(0, 0, 2);
+        assertArrayEquals(new int[]{1, 3, 4, 6, 7, 8}, box.missingDigits());
     }
 
     @Test

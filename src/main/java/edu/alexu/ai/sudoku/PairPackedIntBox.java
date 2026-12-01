@@ -63,6 +63,19 @@ public final class PairPackedIntBox extends AbstractBox {
     }
 
     @Override
+    protected int presentDigitsMaskUnchecked() {
+        int presentDigits = 0;
+        for (int pairIndex = 0; pairIndex < PAIR_COUNT; pairIndex++) {
+            int pairCode = pairCodeAt(pairIndex);
+            int firstDigit = firstDigit(pairCode);
+            int secondDigit = secondDigit(pairCode, firstDigit);
+            presentDigits |= (1 << firstDigit) | (1 << secondDigit);
+        }
+        presentDigits |= 1 << readCellAt(CELL_COUNT - 1);
+        return presentDigits & ~1;
+    }
+
+    @Override
     protected boolean containsDigitAtOtherCellUnchecked(int digit, int excludedIndex) {
         for (int pairIndex = 0; pairIndex < PAIR_COUNT; pairIndex++) {
             int firstIndex = pairIndex << 1;

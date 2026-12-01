@@ -33,5 +33,12 @@ public interface Box {
      */
     boolean containsDigit(int digit);
 
+    /**
+     * Returns the digits not currently present in ascending order.
+     *
+     * @return a new array containing the missing digits
+     */
+    int[] missingDigits();
+
     int emptyCellCount();
 }
