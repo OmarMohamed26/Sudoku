@@ -19,8 +19,10 @@ representations. Empty cells are represented by `0`.
 when it cannot find a solution. Its `Heuristic` options can be combined:
 `MINIMUM_REMAINING_VALUES` selects the next cell, `LEAST_CONSTRAINING_VALUE`
 orders candidate digits, and `FORWARD_CHECKING` detects empty peer domains
-early. An empty heuristic set selects naive row-major search with ascending
-candidate order; settings can be read or changed on an existing solver.
+early. `ARC_CONSISTENCY` runs AC-3 before each search step and assigns singleton
+domains. An empty heuristic set selects naive row-major search with ascending
+candidate order and no optional propagation; settings can be read or changed
+on an existing solver.
 `BacktrackingSolver.isSolvable` checks a board without modifying it, while
 `solve` continues to leave a found solution on the supplied board.
 `ArcConsistencyPropagator` applies AC-3 to the pairwise Sudoku constraints,

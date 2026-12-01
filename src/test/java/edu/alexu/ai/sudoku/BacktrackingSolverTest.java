@@ -81,6 +81,39 @@ class BacktrackingSolverTest {
         assertFalse(new BacktrackingSolver().solve(sudoku));
 
         assertBoardEquals(impossiblePuzzle, sudoku);
+
+        BacktrackingSolver arcConsistencySolver = new BacktrackingSolver(
+                EnumSet.of(BacktrackingSolver.Heuristic.ARC_CONSISTENCY));
+        assertFalse(arcConsistencySolver.solve(sudoku));
+        assertBoardEquals(impossiblePuzzle, sudoku);
+    }
+
+    /** Verifies failed search restores assignments made by AC-3 at earlier search nodes. */
+    @Test
+    void restoresPropagatedSingletonsWhenSearchFails() {
+        int[][] impossiblePuzzle = {
+                {0, 2, 1, 5, 0, 0, 0, 0, 0},
+                {0, 0, 9, 6, 8, 0, 0, 5, 2},
+                {5, 8, 6, 0, 3, 0, 0, 0, 0},
+                {0, 1, 3, 0, 0, 8, 2, 0, 0},
+                {0, 0, 7, 0, 2, 6, 0, 0, 0},
+                {2, 5, 0, 7, 0, 3, 0, 9, 0},
+                {0, 0, 0, 8, 0, 5, 7, 0, 0},
+                {8, 0, 0, 1, 9, 0, 5, 0, 0},
+                {0, 0, 5, 0, 7, 0, 0, 8, 0}
+        };
+        Sudoku propagatedBoard = new Sudoku(impossiblePuzzle);
+        ArcConsistencyPropagator.Result propagation =
+                new ArcConsistencyPropagator().propagate(propagatedBoard);
+        Sudoku sudoku = new Sudoku(impossiblePuzzle);
+        BacktrackingSolver solver = new BacktrackingSolver(
+                EnumSet.of(BacktrackingSolver.Heuristic.ARC_CONSISTENCY));
+
+        assertEquals(ArcConsistencyPropagator.Status.STALLED, propagation.status());
+        assertTrue(propagatedBoard.emptyCellCount() < sudoku.emptyCellCount());
+        assertFalse(solver.solve(sudoku));
+        assertTrue(solver.getLastSearchNodeCount() > 1);
+        assertBoardEquals(impossiblePuzzle, sudoku);
     }
 
     /**
@@ -117,7 +150,7 @@ class BacktrackingSolverTest {
         assertEquals(1, solver.getLastSearchNodeCount());
     }
 
-    /** Verifies every combination of MRV, LCV, and forward checking can solve a puzzle. */
+    /** Verifies every combination of the configurable solver heuristics can solve a puzzle. */
     @Test
     void solvesPuzzleWithEveryHeuristicCombination() {
         BacktrackingSolver.Heuristic[] availableHeuristics = BacktrackingSolver.Heuristic.values();

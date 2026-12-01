@@ -19,11 +19,17 @@ public final class BacktrackingSolver {
         LEAST_CONSTRAINING_VALUE,
 
         /** Rejects a choice immediately if it leaves a peer with no candidates. */
-        FORWARD_CHECKING
+        FORWARD_CHECKING,
+
+        /** Runs AC-3 to propagate singleton domains before each search step. */
+        ARC_CONSISTENCY
     }
 
     /** The heuristics used by subsequent calls to {@link #solve(Sudoku)}. */
     private EnumSet<Heuristic> heuristics;
+
+    /** AC-3 propagator used when the arc-consistency heuristic is enabled. */
+    private final ArcConsistencyPropagator arcConsistencyPropagator = new ArcConsistencyPropagator();
 
     /** Recursive search nodes visited during the most recent solve operation. */
     private long lastSearchNodeCount;
@@ -109,6 +115,16 @@ public final class BacktrackingSolver {
      */
     private boolean solveFrom(Sudoku sudoku, int firstCellIndex) {
         lastSearchNodeCount++;
+        int[][] stateBeforePropagation = heuristics.contains(Heuristic.ARC_CONSISTENCY)
+                ? snapshotBoard(sudoku)
+                : null;
+        if (stateBeforePropagation != null
+                && arcConsistencyPropagator.propagate(sudoku).status()
+                == ArcConsistencyPropagator.Status.CONTRADICTION) {
+            restoreBoard(sudoku, stateBeforePropagation);
+            return false;
+        }
+
         boolean useMrv = heuristics.contains(Heuristic.MINIMUM_REMAINING_VALUES);
         int cellIndex = selectNextCell(sudoku, firstCellIndex);
         if (cellIndex == -1) {
@@ -133,6 +149,10 @@ public final class BacktrackingSolver {
 
             // Restore the cell before trying the next candidate.
             sudoku.setCell(row, column, Box.EMPTY);
+        }
+
+        if (stateBeforePropagation != null) {
+            restoreBoard(sudoku, stateBeforePropagation);
         }
         return false;
     }
@@ -256,13 +276,48 @@ public final class BacktrackingSolver {
      * @return a new board containing the same values
      */
     private static Sudoku copyOf(Sudoku sudoku) {
+        return new Sudoku(snapshotBoard(sudoku));
+    }
+
+    /**
+     * Captures all cell values in row-major order.
+     *
+     * @param sudoku the board to snapshot
+     * @return an independent row-major copy of the cell values
+     */
+    private static int[][] snapshotBoard(Sudoku sudoku) {
         int[][] cells = new int[Sudoku.BOARD_SIZE][Sudoku.BOARD_SIZE];
         for (int row = 0; row < Sudoku.BOARD_SIZE; row++) {
             for (int column = 0; column < Sudoku.BOARD_SIZE; column++) {
                 cells[row][column] = sudoku.getCell(row, column);
             }
         }
-        return new Sudoku(cells);
+        return cells;
+    }
+
+    /**
+     * Restores a board to a previously captured valid state.
+     *
+     * @param sudoku the board to restore
+     * @param cells the target row-major cell values
+     */
+    private static void restoreBoard(Sudoku sudoku, int[][] cells) {
+        for (int row = 0; row < Sudoku.BOARD_SIZE; row++) {
+            for (int column = 0; column < Sudoku.BOARD_SIZE; column++) {
+                int currentValue = sudoku.getCell(row, column);
+                if (currentValue != cells[row][column] && currentValue != Box.EMPTY) {
+                    sudoku.setCell(row, column, Box.EMPTY);
+                }
+            }
+        }
+        for (int row = 0; row < Sudoku.BOARD_SIZE; row++) {
+            for (int column = 0; column < Sudoku.BOARD_SIZE; column++) {
+                int targetValue = cells[row][column];
+                if (sudoku.getCell(row, column) != targetValue) {
+                    sudoku.setCell(row, column, targetValue);
+                }
+            }
+        }
     }
 
     /**
