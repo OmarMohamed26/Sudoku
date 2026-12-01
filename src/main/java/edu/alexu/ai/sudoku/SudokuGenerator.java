@@ -29,6 +29,9 @@ public final class SudokuGenerator {
         /** Number of search nodes visited while rating the puzzle. */
         private final long searchNodeCount;
 
+        /** Box storage implementation used by generated puzzle copies. */
+        private final BoxFactory.Implementation boxImplementation;
+
         /**
          * Creates a result with an independent snapshot of the generated puzzle.
          *
@@ -36,16 +39,19 @@ public final class SudokuGenerator {
          * @param requestedDifficulty the tier requested by the caller
          * @param actualDifficulty the tier matching the measured search-node count
          * @param searchNodeCount the number of nodes visited while rating the puzzle
+         * @param boxImplementation storage implementation for copies of the puzzle
          */
         private GeneratedPuzzle(
                 Sudoku puzzle,
                 Difficulty requestedDifficulty,
                 Difficulty actualDifficulty,
-                long searchNodeCount) {
+                long searchNodeCount,
+                BoxFactory.Implementation boxImplementation) {
             Objects.requireNonNull(puzzle, "puzzle");
             this.cells = snapshot(puzzle);
             this.requestedDifficulty = Objects.requireNonNull(requestedDifficulty, "requestedDifficulty");
             this.actualDifficulty = Objects.requireNonNull(actualDifficulty, "actualDifficulty");
+            this.boxImplementation = Objects.requireNonNull(boxImplementation, "boxImplementation");
             if (searchNodeCount < 1) {
                 throw new IllegalArgumentException("Search node count must be positive.");
             }
@@ -58,7 +64,7 @@ public final class SudokuGenerator {
          * @return an independent copy of the puzzle
          */
         public Sudoku puzzle() {
-            return new Sudoku(copyCells(cells));
+            return new Sudoku(copyCells(cells), boxImplementation);
         }
 
         /**
@@ -213,9 +219,22 @@ public final class SudokuGenerator {
     /** Random source used to fill the board and remove clue positions. */
     private final Random random;
 
+    /** Box storage implementation used for boards created by this generator. */
+    private final BoxFactory.Implementation boxImplementation;
+
     /** Creates a generator with a new random source. */
     public SudokuGenerator() {
-        this(new Random());
+        this(BoxFactory.Implementation.ARRAY, new Random());
+    }
+
+    /**
+     * Creates a generator that uses the selected box storage implementation.
+     *
+     * @param boxImplementation implementation used by generated boards
+     * @throws NullPointerException if {@code boxImplementation} is null
+     */
+    public SudokuGenerator(BoxFactory.Implementation boxImplementation) {
+        this(boxImplementation, new Random());
     }
 
     /**
@@ -225,6 +244,17 @@ public final class SudokuGenerator {
      * @throws NullPointerException if {@code random} is null
      */
     SudokuGenerator(Random random) {
+        this(BoxFactory.Implementation.ARRAY, random);
+    }
+
+    /**
+     * Creates a generator with explicit storage implementation and random source.
+     *
+     * @param boxImplementation implementation used by generated boards
+     * @param random random source for generation
+     */
+    SudokuGenerator(BoxFactory.Implementation boxImplementation, Random random) {
+        this.boxImplementation = Objects.requireNonNull(boxImplementation, "boxImplementation");
         this.random = Objects.requireNonNull(random, "random");
     }
 
@@ -244,7 +274,7 @@ public final class SudokuGenerator {
                     "The number of empty cells must be between 0 and " + TOTAL_CELLS + ".");
         }
 
-        Sudoku sudoku = new Sudoku();
+        Sudoku sudoku = Sudoku.emptyWithImplementation(boxImplementation);
         if (!fillRandomly(sudoku)) {
             throw new IllegalStateException("Backtracking could not fill an empty Sudoku board.");
         }
@@ -295,7 +325,8 @@ public final class SudokuGenerator {
                         candidate,
                         difficulty,
                         Difficulty.fromSearchNodeCount(searchNodeCount),
-                        searchNodeCount);
+                        searchNodeCount,
+                        boxImplementation);
             }
             if (distance < smallestDistance) {
                 smallestDistance = distance;
@@ -311,7 +342,8 @@ public final class SudokuGenerator {
                 bestCandidate,
                 difficulty,
                 Difficulty.fromSearchNodeCount(bestSearchNodeCount),
-                bestSearchNodeCount);
+                bestSearchNodeCount,
+                boxImplementation);
     }
 
     /**

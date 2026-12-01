@@ -1,6 +1,7 @@
 package edu.alexu.ai.sudoku.ui;
 
 import edu.alexu.ai.sudoku.Box;
+import edu.alexu.ai.sudoku.BoxFactory;
 import edu.alexu.ai.sudoku.Sudoku;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -68,10 +69,11 @@ final class SudokuBoardView extends GridPane {
     /**
      * Reads and validates the visible grid.
      *
+     * @param boxImplementation the storage implementation for the created board
      * @return a new Sudoku board represented by the visible values
      * @throws IllegalArgumentException if the values contain duplicate constraints
      */
-    Sudoku readBoard() {
+    Sudoku readBoard(BoxFactory.Implementation boxImplementation) {
         int[][] values = new int[Sudoku.BOARD_SIZE][Sudoku.BOARD_SIZE];
         for (int row = 0; row < Sudoku.BOARD_SIZE; row++) {
             for (int column = 0; column < Sudoku.BOARD_SIZE; column++) {
@@ -79,7 +81,7 @@ final class SudokuBoardView extends GridPane {
                 values[row][column] = text.isEmpty() ? Box.EMPTY : Integer.parseInt(text);
             }
         }
-        return new Sudoku(values);
+        return new Sudoku(values, boxImplementation);
     }
 
     /**

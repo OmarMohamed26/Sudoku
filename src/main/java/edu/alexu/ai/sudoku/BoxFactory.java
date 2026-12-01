@@ -1,76 +1,81 @@
 package edu.alexu.ai.sudoku;
 
-import java.io.IOException;
-import java.io.Reader;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.util.Locale;
-import java.util.Properties;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Creates boxes using the implementation selected in an external properties file.
+ * Creates boxes using an explicitly selected storage implementation.
  */
 public final class BoxFactory {
-    /** System property used to override the configuration-file path. */
-    private static final String CONFIG_PATH_PROPERTY = "sudoku.config";
+    /** Supported storage implementations for a Sudoku box. */
+    public enum Implementation {
+        /** Straightforward array-backed storage. */
+        ARRAY("Array"),
 
-    /** Default configuration-file path relative to the process working directory. */
-    private static final String DEFAULT_CONFIG_PATH = "sudoku.properties";
+        /** Packed storage using a long value with four bits per cell. */
+        LONG_NIBBLE("Long nibble"),
 
-    /** Properties key containing the requested Box implementation name. */
-    private static final String IMPLEMENTATION_PROPERTY = "box.implementation";
+        /** Packed integer storage using two bits per cell. */
+        PAIR_PACKED_INT("Pair-packed int");
 
-    /** Implementation selected when the file or property is absent. */
-    private static final String DEFAULT_IMPLEMENTATION = "array";
+        /** Readable name presented in the application selector. */
+        private final String displayName;
+
+        /**
+         * Creates an implementation value with its GUI label.
+         *
+         * @param displayName the readable storage implementation name
+         */
+        Implementation(String displayName) {
+            this.displayName = displayName;
+        }
+
+        /**
+         * Returns the user-facing name shown in the GUI.
+         *
+         * @return the readable implementation name
+         */
+        public String displayName() {
+            return displayName;
+        }
+
+        @Override
+        public String toString() {
+            return displayName;
+        }
+    }
 
     /** Creates a fresh Box of the configured implementation. */
     private final Supplier<Box> boxSupplier;
 
+    /** The implementation created by this factory. */
+    private final Implementation implementation;
+
     /**
      * Creates a factory backed by the selected implementation supplier.
      *
+     * @param implementation the selected storage implementation
      * @param boxSupplier creates a fresh box of the selected type
      */
-    private BoxFactory(Supplier<Box> boxSupplier) {
+    private BoxFactory(Implementation implementation, Supplier<Box> boxSupplier) {
+        this.implementation = implementation;
         this.boxSupplier = boxSupplier;
     }
 
     /**
-     * Loads the configuration from the path in {@code sudoku.config}, or from
-     * {@code sudoku.properties} in the working directory if no path is specified.
-     * If the file does not exist, {@code array} is selected.
+     * Creates a factory for the selected implementation.
      *
+     * @param implementation the box storage implementation
      * @return a factory configured for the selected box implementation
-     * @throws IllegalArgumentException if the configuration names an unknown implementation
-     * @throws UncheckedIOException if the configuration file cannot be read
+     * @throws NullPointerException if {@code implementation} is null
      */
-    public static BoxFactory fromConfiguration() {
-        return fromConfiguration(Path.of(System.getProperty(CONFIG_PATH_PROPERTY, DEFAULT_CONFIG_PATH)));
-    }
-
-    /**
-     * Loads a factory from the specified properties file.
-     *
-     * @param configurationPath path to the properties file
-     * @return a factory configured for the selected box implementation
-     * @throws IllegalArgumentException if the configuration names an unknown implementation
-     * @throws UncheckedIOException if the file exists but cannot be read
-     */
-    static BoxFactory fromConfiguration(Path configurationPath) {
-        Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(configurationPath)) {
-            properties.load(reader);
-        } catch (NoSuchFileException exception) {
-            return forImplementation(DEFAULT_IMPLEMENTATION);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read Box configuration: " + configurationPath, exception);
-        }
-
-        String implementation = properties.getProperty(IMPLEMENTATION_PROPERTY, DEFAULT_IMPLEMENTATION).trim();
-        return forImplementation(implementation);
+    public static BoxFactory forImplementation(Implementation implementation) {
+        Objects.requireNonNull(implementation, "implementation");
+        return switch (implementation) {
+            case ARRAY -> new BoxFactory(implementation, ArrayBox::new);
+            case LONG_NIBBLE -> new BoxFactory(implementation, LongNibbleBox::new);
+            case PAIR_PACKED_INT -> new BoxFactory(implementation, PairPackedIntBox::new);
+        };
     }
 
     /**
@@ -83,20 +88,11 @@ public final class BoxFactory {
     }
 
     /**
-     * Resolves a supported implementation name to its constructor.
+     * Returns the implementation used by this factory.
      *
-     * @param implementation the configured implementation name
-     * @return a factory for the named implementation
-     * @throws IllegalArgumentException if the name is not supported
+     * @return the selected storage implementation
      */
-    private static BoxFactory forImplementation(String implementation) {
-        return switch (implementation.toLowerCase(Locale.ROOT)) {
-            case "array" -> new BoxFactory(ArrayBox::new);
-            case "long-nibble" -> new BoxFactory(LongNibbleBox::new);
-            case "pair-packed-int" -> new BoxFactory(PairPackedIntBox::new);
-            default -> throw new IllegalArgumentException(
-                    "Unknown Box implementation '" + implementation
-                            + "'. Choose array, long-nibble, or pair-packed-int.");
-        };
+    public Implementation implementation() {
+        return implementation;
     }
 }

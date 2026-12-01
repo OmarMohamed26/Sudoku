@@ -312,7 +312,7 @@ public final class BacktrackingSolver {
      * @return a new board containing the same values
      */
     private static Sudoku copyOf(Sudoku sudoku) {
-        return new Sudoku(snapshotBoard(sudoku));
+        return new Sudoku(snapshotBoard(sudoku), sudoku.getBoxImplementation());
     }
 
     /**

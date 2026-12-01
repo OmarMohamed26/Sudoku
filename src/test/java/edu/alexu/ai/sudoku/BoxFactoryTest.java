@@ -1,56 +1,37 @@
 package edu.alexu.ai.sudoku;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** Tests implementation selection and fallback behavior in {@link BoxFactory}. */
+/** Tests explicit box implementation selection in {@link BoxFactory}. */
 class BoxFactoryTest {
-    /** Temporary directory used to isolate test configuration files. */
-    @TempDir
-    Path temporaryDirectory;
-
-    /** Verifies every supported configuration name selects its matching box type. */
+    /** Verifies every selectable implementation creates its matching box type. */
     @Test
-    void createsConfiguredBuiltInImplementations() throws IOException {
-        assertInstanceOf(ArrayBox.class, createConfiguredBox("array"));
-        assertInstanceOf(LongNibbleBox.class, createConfiguredBox("long-nibble"));
-        assertInstanceOf(PairPackedIntBox.class, createConfiguredBox("pair-packed-int"));
+    void createsEachSelectableImplementation() {
+        assertCreates(BoxFactory.Implementation.ARRAY, ArrayBox.class);
+        assertCreates(BoxFactory.Implementation.LONG_NIBBLE, LongNibbleBox.class);
+        assertCreates(BoxFactory.Implementation.PAIR_PACKED_INT, PairPackedIntBox.class);
     }
 
-    /** Verifies a missing configuration file selects the documented default. */
+    /** Verifies implementation selection rejects an absent GUI selection explicitly. */
     @Test
-    void defaultsToArrayWhenConfigurationFileIsMissing() {
-        BoxFactory factory = BoxFactory.fromConfiguration(temporaryDirectory.resolve("missing.properties"));
-
-        assertInstanceOf(ArrayBox.class, factory.createBox());
-    }
-
-    /** Verifies unsupported implementation names fail explicitly. */
-    @Test
-    void rejectsUnknownConfiguredImplementations() throws IOException {
-        Path configuration = temporaryDirectory.resolve("sudoku.properties");
-        Files.writeString(configuration, "box.implementation=unknown\n");
-
-        assertThrows(IllegalArgumentException.class, () -> BoxFactory.fromConfiguration(configuration));
+    void rejectsNullImplementation() {
+        assertThrows(NullPointerException.class, () -> BoxFactory.forImplementation(null));
     }
 
     /**
-     * Writes a temporary implementation setting and creates the selected box.
+     * Verifies the factory preserves its selected implementation and constructs its box type.
      *
-     * @param implementation the configured implementation name
-     * @return a fresh box of the selected type
-     * @throws IOException if the temporary configuration cannot be written
+     * @param implementation the selected implementation
+     * @param expectedType the concrete box class expected from the factory
      */
-    private Box createConfiguredBox(String implementation) throws IOException {
-        Path configuration = temporaryDirectory.resolve("sudoku.properties");
-        Files.writeString(configuration, "box.implementation=" + implementation + "\n");
-        return BoxFactory.fromConfiguration(configuration).createBox();
+    private void assertCreates(BoxFactory.Implementation implementation, Class<? extends Box> expectedType) {
+        BoxFactory factory = BoxFactory.forImplementation(implementation);
+
+        assertSame(implementation, factory.implementation());
+        assertInstanceOf(expectedType, factory.createBox());
     }
 }

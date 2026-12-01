@@ -3,6 +3,7 @@ package edu.alexu.ai.sudoku.ui;
 import edu.alexu.ai.sudoku.ArcConsistencyPropagator;
 import edu.alexu.ai.sudoku.BacktrackingSolver;
 import edu.alexu.ai.sudoku.Box;
+import edu.alexu.ai.sudoku.BoxFactory;
 import edu.alexu.ai.sudoku.Sudoku;
 import edu.alexu.ai.sudoku.SudokuGenerator;
 import javafx.application.Application;
@@ -82,6 +83,9 @@ public final class SudokuApplication extends Application {
     /** Most recently generated puzzle, if any. */
     private Sudoku generatedPuzzle;
 
+    /** GUI setting that controls storage for application-created boards. */
+    private final ComboBox<BoxFactory.Implementation> boxImplementationSelector = new ComboBox<>();
+
     /** Creates the JavaFX application. */
     public SudokuApplication() {
     }
@@ -93,6 +97,14 @@ public final class SudokuApplication extends Application {
      */
     @Override
     public void start(Stage stage) {
+        boxImplementationSelector.getItems().setAll(BoxFactory.Implementation.values());
+        boxImplementationSelector.setValue(BoxFactory.Implementation.ARRAY);
+        boxImplementationSelector.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null && newValue != oldValue) {
+                applyBoxImplementation(newValue);
+            }
+        });
+
         solveTab = new Tab("Solve", createSolveTab());
         playTab = new Tab("Play", createPlayTab());
         Tab generateTab = new Tab("Generate", createGenerateTab());
@@ -102,8 +114,13 @@ public final class SudokuApplication extends Application {
         tabs = new TabPane(solveTab, playTab, generateTab);
         playBoard.setOnCellChanged(this::handlePlayEntry);
 
-        VBox heading = new VBox(4, new Label("Sudoku CSP Lab"),
-                new Label("Solve puzzles, explore the CSP solver, or play with live rule feedback."));
+        Label appTitle = new Label("Sudoku CSP Lab");
+        Label appSubtitle = new Label("Solve puzzles, explore the CSP solver, or play with live rule feedback.");
+        Label implementationLabel = new Label("Box storage:");
+        implementationLabel.getStyleClass().add("implementation-label");
+        HBox implementationSetting = new HBox(8, implementationLabel, boxImplementationSelector);
+        implementationSetting.setAlignment(Pos.CENTER_LEFT);
+        VBox heading = new VBox(7, appTitle, appSubtitle, implementationSetting);
         heading.getStyleClass().add("app-heading");
         heading.getChildren().get(0).getStyleClass().add("app-title");
         heading.getChildren().get(1).getStyleClass().add("app-subtitle");
@@ -151,8 +168,8 @@ public final class SudokuApplication extends Application {
             showStatus(solveStatus, "Board restored to the puzzle submitted for solving.", false);
         });
         clearButton.setOnAction(event -> {
-            solveBoard.load(new Sudoku(), false);
-            solveOriginalPuzzle = new Sudoku();
+            solveBoard.load(Sudoku.emptyWithImplementation(selectedBoxImplementation()), false);
+            solveOriginalPuzzle = Sudoku.emptyWithImplementation(selectedBoxImplementation());
             showStatus(solveStatus, "Board cleared.", false);
         });
 
@@ -193,14 +210,14 @@ public final class SudokuApplication extends Application {
 
         Button clearButton = new Button("Clear board");
         clearButton.setOnAction(event -> {
-            playModel = new Sudoku();
-            playOriginalPuzzle = new Sudoku();
+            playModel = Sudoku.emptyWithImplementation(selectedBoxImplementation());
+            playOriginalPuzzle = Sudoku.emptyWithImplementation(selectedBoxImplementation());
             playBoard.load(playModel, false);
             showStatus(playStatus, "Board cleared. Enter clues, then set the puzzle or load one from Generate.", false);
         });
         Button setPuzzleButton = new Button("Set current entries as puzzle");
         setPuzzleButton.setOnAction(event -> {
-            playOriginalPuzzle = new Sudoku(copyCells(playModel));
+            playOriginalPuzzle = new Sudoku(copyCells(playModel), selectedBoxImplementation());
             playBoard.load(playOriginalPuzzle, true);
             showStatus(playStatus,
                     "Puzzle set with " + playOriginalPuzzle.emptyCellCount() + " empty cells. Reset returns here.",
@@ -261,7 +278,7 @@ public final class SudokuApplication extends Application {
         loadForSolveButton.setOnAction(event -> {
             if (generatedPuzzle != null) {
                 solveBoard.load(generatedPuzzle, false);
-                solveOriginalPuzzle = new Sudoku(copyCells(generatedPuzzle));
+                solveOriginalPuzzle = new Sudoku(copyCells(generatedPuzzle), selectedBoxImplementation());
                 showStatus(solveStatus, "Generated puzzle loaded. Choose solver options, then select Solve.", false);
                 tabs.getSelectionModel().select(solveTab);
             }
@@ -300,13 +317,13 @@ public final class SudokuApplication extends Application {
             boolean useArcConsistency) {
         Sudoku sudoku;
         try {
-            sudoku = solveBoard.readBoard();
+            sudoku = solveBoard.readBoard(selectedBoxImplementation());
         } catch (IllegalArgumentException exception) {
             showStatus(solveStatus, "Invalid puzzle: " + exception.getMessage(), true);
             return;
         }
 
-        solveOriginalPuzzle = new Sudoku(copyCells(sudoku));
+        solveOriginalPuzzle = new Sudoku(copyCells(sudoku), selectedBoxImplementation());
         Set<BacktrackingSolver.Heuristic> selectedHeuristics =
                 selectedHeuristics(useMrv, useLcv, useForwardChecking, useArcConsistency);
         solveButton.setDisable(true);
@@ -373,6 +390,7 @@ public final class SudokuApplication extends Application {
                 ? SudokuGenerator.Difficulty.valueOf(difficulty.getValue())
                 : null;
         int emptyCellCount = emptyCells.getValue();
+        BoxFactory.Implementation implementation = selectedBoxImplementation();
         generateButton.setDisable(true);
         loadForPlayButton.setDisable(true);
         loadForSolveButton.setDisable(true);
@@ -381,7 +399,7 @@ public final class SudokuApplication extends Application {
         Task<GeneratedResult> task = new Task<>() {
             @Override
             protected GeneratedResult call() {
-                SudokuGenerator generator = new SudokuGenerator();
+                SudokuGenerator generator = new SudokuGenerator(implementation);
                 if (requestedDifficulty != null) {
                     SudokuGenerator.GeneratedPuzzle generated = generator.generate(requestedDifficulty);
                     String details = "Requested " + generated.requestedDifficulty()
@@ -470,8 +488,8 @@ public final class SudokuApplication extends Application {
      * @param puzzle the puzzle to load
      */
     private void loadPuzzleForPlay(Sudoku puzzle) {
-        playOriginalPuzzle = new Sudoku(copyCells(puzzle));
-        playModel = new Sudoku(copyCells(playOriginalPuzzle));
+        playOriginalPuzzle = new Sudoku(copyCells(puzzle), selectedBoxImplementation());
+        playModel = new Sudoku(copyCells(playOriginalPuzzle), selectedBoxImplementation());
         playBoard.load(playModel, true);
         showStatus(playStatus,
                 "Puzzle loaded with " + playModel.emptyCellCount()
@@ -483,7 +501,7 @@ public final class SudokuApplication extends Application {
      * Restores the interactive board to the last puzzle set or loaded.
      */
     private void resetPlayBoard() {
-        playModel = new Sudoku(copyCells(playOriginalPuzzle));
+        playModel = new Sudoku(copyCells(playOriginalPuzzle), selectedBoxImplementation());
         playBoard.load(playModel, true);
         showStatus(playStatus,
                 "Board reset. " + playModel.emptyCellCount()
@@ -520,6 +538,32 @@ public final class SudokuApplication extends Application {
             heuristics.add(BacktrackingSolver.Heuristic.ARC_CONSISTENCY);
         }
         return heuristics;
+    }
+
+    /**
+     * Rebuilds the application's retained boards using the selected storage type.
+     *
+     * @param implementation the new box implementation
+     */
+    private void applyBoxImplementation(BoxFactory.Implementation implementation) {
+        solveOriginalPuzzle = new Sudoku(copyCells(solveOriginalPuzzle), implementation);
+        playOriginalPuzzle = new Sudoku(copyCells(playOriginalPuzzle), implementation);
+        playModel = new Sudoku(copyCells(playModel), implementation);
+        if (generatedPuzzle != null) {
+            generatedPuzzle = new Sudoku(copyCells(generatedPuzzle), implementation);
+        }
+        showStatus(solveStatus, "Box storage changed to " + implementation.displayName() + ".", false);
+        showStatus(playStatus, "Box storage changed to " + implementation.displayName() + ".", false);
+    }
+
+    /**
+     * Returns the currently selected box storage implementation.
+     *
+     * @return the selected implementation, or array storage before the GUI initializes
+     */
+    private BoxFactory.Implementation selectedBoxImplementation() {
+        BoxFactory.Implementation selected = boxImplementationSelector.getValue();
+        return selected == null ? BoxFactory.Implementation.ARRAY : selected;
     }
 
     /**

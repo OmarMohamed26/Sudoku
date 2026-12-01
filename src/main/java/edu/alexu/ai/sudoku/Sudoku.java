@@ -1,5 +1,7 @@
 package edu.alexu.ai.sudoku;
 
+import java.util.Objects;
+
 /**
  * A mutable 9x9 Sudoku grid backed by nine {@link Box} instances.
  * Each box enforces its own digit uniqueness; this class also enforces
@@ -21,11 +23,36 @@ public final class Sudoku {
     /** The nine 3x3 boxes, stored from left to right and top to bottom. */
     private final Box[] boxes;
 
+    /** Storage implementation used for each box in this board. */
+    private final BoxFactory.Implementation boxImplementation;
+
     /**
-     * Creates an empty Sudoku grid using the configured {@link Box} implementation.
+     * Creates an empty Sudoku grid using array-backed boxes.
      */
     public Sudoku() {
-        BoxFactory boxFactory = BoxFactory.fromConfiguration();
+        this(BoxFactory.Implementation.ARRAY);
+    }
+
+    /**
+     * Creates an empty Sudoku grid using a chosen box storage implementation.
+     *
+     * @param boxImplementation the storage implementation for the board
+     * @return a new empty board using the selected implementation
+     * @throws NullPointerException if {@code boxImplementation} is null
+     */
+    public static Sudoku emptyWithImplementation(BoxFactory.Implementation boxImplementation) {
+        return new Sudoku(boxImplementation);
+    }
+
+    /**
+     * Creates an empty Sudoku grid using the selected box implementation.
+     *
+     * @param boxImplementation the storage implementation for the board
+     * @throws NullPointerException if {@code boxImplementation} is null
+     */
+    private Sudoku(BoxFactory.Implementation boxImplementation) {
+        this.boxImplementation = Objects.requireNonNull(boxImplementation, "boxImplementation");
+        BoxFactory boxFactory = BoxFactory.forImplementation(boxImplementation);
         boxes = new Box[BOX_COUNT];
         for (int index = 0; index < BOX_COUNT; index++) {
             boxes[index] = boxFactory.createBox();
@@ -40,13 +67,35 @@ public final class Sudoku {
      * @throws IllegalArgumentException if the array has invalid dimensions, values, or duplicates
      */
     public Sudoku(int[][] initialCells) {
-        this();
+        this(initialCells, BoxFactory.Implementation.ARRAY);
+    }
+
+    /**
+     * Creates a Sudoku grid from a 9x9 array using the selected box implementation.
+     * The input is copied, and duplicate digits in any row, column, or box are rejected.
+     *
+     * @param initialCells the cell values, where zero represents an empty cell
+     * @param boxImplementation the storage implementation for the board
+     * @throws IllegalArgumentException if the array has invalid dimensions, values, or duplicates
+     * @throws NullPointerException if {@code boxImplementation} is null
+     */
+    public Sudoku(int[][] initialCells, BoxFactory.Implementation boxImplementation) {
+        this(boxImplementation);
         validateInitialCells(initialCells);
         for (int row = 0; row < BOARD_SIZE; row++) {
             for (int column = 0; column < BOARD_SIZE; column++) {
                 setCell(row, column, initialCells[row][column]);
             }
         }
+    }
+
+    /**
+     * Returns the storage implementation used by this board.
+     *
+     * @return this board's box implementation
+     */
+    public BoxFactory.Implementation getBoxImplementation() {
+        return boxImplementation;
     }
 
     /**

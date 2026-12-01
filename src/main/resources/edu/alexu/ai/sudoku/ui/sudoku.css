@@ -19,6 +19,11 @@
     -fx-text-fill: #d7e2f1;
 }
 
+.implementation-label {
+    -fx-text-fill: #d7e2f1;
+    -fx-font-size: 12px;
+}
+
 .tab-pane {
     -fx-padding: 8 16 16 16;
 }

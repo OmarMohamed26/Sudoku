@@ -25,6 +25,19 @@ class SudokuTest {
                 sudoku.candidateDigitsAt(0, 0));
     }
 
+    /** Verifies a board retains the explicitly selected box implementation. */
+    @Test
+    void createsBoardWithSelectedBoxImplementation() {
+        for (BoxFactory.Implementation implementation : BoxFactory.Implementation.values()) {
+            Sudoku sudoku = Sudoku.emptyWithImplementation(implementation);
+            Sudoku copiedGrid = new Sudoku(new int[Sudoku.BOARD_SIZE][Sudoku.BOARD_SIZE], implementation);
+
+            assertEquals(implementation, sudoku.getBoxImplementation());
+            assertEquals(implementation, copiedGrid.getBoxImplementation());
+        }
+        assertThrows(NullPointerException.class, () -> Sudoku.emptyWithImplementation(null));
+    }
+
     /** Verifies setting and clearing cells updates box queries and the empty count. */
     @Test
     void settingAndClearingCellsUpdatesBoxAndEmptyCount() {

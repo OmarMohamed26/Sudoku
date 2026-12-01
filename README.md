@@ -5,11 +5,11 @@ interface for solving, playing, and generating puzzles.
 
 `Sudoku` represents the 9x9 grid as nine `Box` instances. It enforces
 row/column uniqueness, while each box enforces uniqueness within its 3x3 area.
-The `sudoku.properties` file selects the Box storage implementation with
-`box.implementation=array`, `long-nibble`, or `pair-packed-int`. The file is
-read from the process working directory, so the implementation can be changed
-without rebuilding the jar. Set the `sudoku.config` system property to use a
-different configuration-file path. If the file is absent, `array` is used.
+The GUI's **Box storage** selector chooses array, long-nibble, or pair-packed-int
+storage for the boards used by the application. The selected implementation is
+applied immediately to the retained puzzle states and to subsequently generated
+boards; it lasts for the current application session. Backend-created boards
+default to array storage unless an implementation is explicitly supplied.
 It can also return the candidate digits for an empty cell using all three constraints.
 `Box` defines the box operations, including querying missing digits.
 `AbstractBox` provides shared validation and query behavior; `ArrayBox`,
@@ -52,6 +52,7 @@ The **Solve** tab accepts a puzzle and lets you select search heuristics,
 including AC-3 propagation. After solving, its AC-3 panel shows each arc,
 the peer domain consulted, the source domain before and after revision, and
 whether that arc changed the domain. **Reset** restores the submitted puzzle.
+Choose a box storage implementation from the selector in the application header.
 The **Play** tab rejects entries that are not currently legal candidates and
 **Reset** restores the loaded or saved starting puzzle. Use **Set current entries
 as puzzle** to mark manually entered clues as the starting state. The **Generate**

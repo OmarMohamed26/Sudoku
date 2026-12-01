@@ -29,6 +29,16 @@ class SudokuGeneratorTest {
         assertTrue(new BacktrackingSolver().isSolvable(sudoku));
     }
 
+    /** Verifies the generator preserves its selected implementation in generated boards. */
+    @Test
+    void generatedPuzzleUsesSelectedBoxImplementation() {
+        for (BoxFactory.Implementation implementation : BoxFactory.Implementation.values()) {
+            Sudoku puzzle = new SudokuGenerator(implementation).generate(40);
+
+            assertEquals(implementation, puzzle.getBoxImplementation());
+        }
+    }
+
     /** Verifies invalid empty-cell counts are rejected. */
     @Test
     void rejectsEmptyCellCountsOutsideBoardSize() {
@@ -43,13 +53,16 @@ class SudokuGeneratorTest {
     @Test
     void generatesPuzzleWithinEachDifficultyBand() {
         SudokuGenerator.Difficulty[] difficulties = SudokuGenerator.Difficulty.values();
+        BoxFactory.Implementation[] implementations = BoxFactory.Implementation.values();
         for (int index = 0; index < difficulties.length; index++) {
-            SudokuGenerator generator = new SudokuGenerator(new Random(index + 1L));
+            BoxFactory.Implementation implementation = implementations[index];
+            SudokuGenerator generator = new SudokuGenerator(implementation, new Random(index + 1L));
             SudokuGenerator.Difficulty difficulty = difficulties[index];
             SudokuGenerator.GeneratedPuzzle generated = generator.generate(difficulty);
             BacktrackingSolver solver = new BacktrackingSolver();
 
             assertTrue(solver.isSolvable(generated.puzzle()));
+            assertEquals(implementation, generated.puzzle().getBoxImplementation());
             assertEquals(difficulty, generated.requestedDifficulty());
             assertEquals(solver.getLastSearchNodeCount(), generated.searchNodeCount());
             assertEquals(
