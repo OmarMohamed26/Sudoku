@@ -21,6 +21,11 @@ when it cannot find a solution. Its `Heuristic` options can be combined:
 orders candidate digits, and `FORWARD_CHECKING` detects empty peer domains
 early. An empty heuristic set selects naive row-major search with ascending
 candidate order; settings can be read or changed on an existing solver.
+`BacktrackingSolver.isSolvable` checks a board without modifying it, while
+`solve` continues to leave a found solution on the supplied board.
+`SudokuGenerator.generate(emptyCellCount)` uses randomized backtracking to fill
+a complete board, then removes exactly that many cells. This guarantees at
+least one solution; the empty-cell count does not guarantee a difficulty.
 
 ## Test
 

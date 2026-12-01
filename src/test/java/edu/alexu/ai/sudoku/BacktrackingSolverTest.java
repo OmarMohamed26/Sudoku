@@ -48,6 +48,17 @@ class BacktrackingSolverTest {
         }
     }
 
+    /** Verifies solvability checks preserve the supplied board when a solution exists. */
+    @Test
+    void checksSolvabilityWithoutChangingBoard() {
+        int[][] puzzle = createPuzzle();
+        Sudoku sudoku = new Sudoku(puzzle);
+
+        assertTrue(new BacktrackingSolver().isSolvable(sudoku));
+
+        assertBoardEquals(puzzle, sudoku);
+    }
+
     /** Verifies that an unsolvable board is restored after a failed candidate branch. */
     @Test
     void restoresBoardWhenNoSolutionExists() {
@@ -65,11 +76,23 @@ class BacktrackingSolverTest {
         Sudoku sudoku = new Sudoku(impossiblePuzzle);
 
         assertTrue(sudoku.candidateDigitsAt(0, 0).length > 0);
+        assertFalse(new BacktrackingSolver().isSolvable(sudoku));
+        assertBoardEquals(impossiblePuzzle, sudoku);
         assertFalse(new BacktrackingSolver().solve(sudoku));
 
+        assertBoardEquals(impossiblePuzzle, sudoku);
+    }
+
+    /**
+     * Verifies each cell in a board matches the corresponding expected value.
+     *
+     * @param expected the expected row-major cell values
+     * @param actual the board to inspect
+     */
+    private void assertBoardEquals(int[][] expected, Sudoku actual) {
         for (int row = 0; row < Sudoku.BOARD_SIZE; row++) {
             for (int column = 0; column < Sudoku.BOARD_SIZE; column++) {
-                assertEquals(impossiblePuzzle[row][column], sudoku.getCell(row, column));
+                assertEquals(expected[row][column], actual.getCell(row, column));
             }
         }
     }

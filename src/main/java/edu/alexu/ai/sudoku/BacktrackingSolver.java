@@ -75,6 +75,18 @@ public final class BacktrackingSolver {
     }
 
     /**
+     * Checks whether the supplied board has a solution without changing it.
+     *
+     * @param sudoku the board to check
+     * @return {@code true} if a solution exists; {@code false} otherwise
+     * @throws NullPointerException if {@code sudoku} is null
+     */
+    public boolean isSolvable(Sudoku sudoku) {
+        Objects.requireNonNull(sudoku, "sudoku");
+        return solve(copyOf(sudoku));
+    }
+
+    /**
      * Searches for a solution beginning at a row-major cell index.
      *
      * @param sudoku the board being solved
@@ -220,6 +232,22 @@ public final class BacktrackingSolver {
                 || column == otherColumn
                 || (row / Box.SIZE == otherRow / Box.SIZE
                 && column / Box.SIZE == otherColumn / Box.SIZE);
+    }
+
+    /**
+     * Creates an independent board with the same cell values.
+     *
+     * @param sudoku the board to copy
+     * @return a new board containing the same values
+     */
+    private static Sudoku copyOf(Sudoku sudoku) {
+        int[][] cells = new int[Sudoku.BOARD_SIZE][Sudoku.BOARD_SIZE];
+        for (int row = 0; row < Sudoku.BOARD_SIZE; row++) {
+            for (int column = 0; column < Sudoku.BOARD_SIZE; column++) {
+                cells[row][column] = sudoku.getCell(row, column);
+            }
+        }
+        return new Sudoku(cells);
     }
 
     /**
