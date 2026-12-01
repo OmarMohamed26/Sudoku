@@ -24,6 +24,15 @@ Run the unit tests with Java 25 and Maven:
 mvn test
 ```
 
+The compiler also runs with `-Xlint:all`. To run SpotBugs as well as tests:
+
+```sh
+mvn verify
+```
+
+SpotBugs findings fail the verification build so they can be addressed before
+the project is considered clean.
+
 Production code belongs in `src/main/java`; tests belong in `src/test/java`.
 `AbstractBoxTest` contains the shared contract tests; each implementation's test
 class supplies empty and initial-value factories so the same behavior and
