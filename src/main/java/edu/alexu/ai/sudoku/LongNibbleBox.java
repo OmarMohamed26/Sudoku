@@ -6,6 +6,7 @@ package edu.alexu.ai.sudoku;
 public final class LongNibbleBox extends AbstractBox {
     private static final int BITS_PER_CELL = 4;
     private static final long CELL_MASK = 0xFL;
+    private static final long CELL_LOW_BITS = 0x111111111L;
 
     private long packedCells;
 
@@ -36,5 +37,26 @@ public final class LongNibbleBox extends AbstractBox {
         int shift = index * BITS_PER_CELL;
         long mask = CELL_MASK << shift;
         packedCells = (packedCells & ~mask) | ((long) value << shift);
+    }
+
+    @Override
+    protected boolean containsDigitUnchecked(int digit) {
+        long differingCells = packedCells ^ (CELL_LOW_BITS * digit);
+        return nonZeroCellLowBits(differingCells) != CELL_LOW_BITS;
+    }
+
+    @Override
+    protected boolean containsDigitAtOtherCellUnchecked(int digit, int excludedIndex) {
+        return containsDigitUnchecked(digit) && readCellAt(excludedIndex) != digit;
+    }
+
+    @Override
+    protected int countEmptyCellsUnchecked() {
+        long nonEmptyCells = nonZeroCellLowBits(packedCells);
+        return Long.bitCount((~nonEmptyCells) & CELL_LOW_BITS);
+    }
+
+    private static long nonZeroCellLowBits(long cells) {
+        return (cells | (cells >>> 1) | (cells >>> 2) | (cells >>> 3)) & CELL_LOW_BITS;
     }
 }

@@ -39,17 +39,76 @@ public final class PairPackedIntBox extends AbstractBox {
         }
 
         int pairIndex = index >>> 1;
-        int shift = pairIndex * BITS_PER_PAIR;
-        int pairCode = (packedCells >>> shift) & PAIR_MASK;
-        // Reciprocal multiplication gives floor(pairCode / 10) for codes 0 through 99.
-        int firstDigit = (pairCode * TENS_MULTIPLIER) >>> TENS_SHIFT;
-        int secondDigit = pairCode - firstDigit * PAIR_RADIX;
+        int pairCode = pairCodeAt(pairIndex);
+        int firstDigit = firstDigit(pairCode);
+        int secondDigit = secondDigit(pairCode, firstDigit);
         return (index & 1) == 0 ? firstDigit : secondDigit;
     }
 
     @Override
     protected void writeCellAt(int index, int value) {
         storeCell(index, value);
+    }
+
+    @Override
+    protected boolean containsDigitUnchecked(int digit) {
+        for (int pairIndex = 0; pairIndex < PAIR_COUNT; pairIndex++) {
+            int pairCode = pairCodeAt(pairIndex);
+            int firstDigit = firstDigit(pairCode);
+            if (firstDigit == digit || secondDigit(pairCode, firstDigit) == digit) {
+                return true;
+            }
+        }
+        return readCellAt(CELL_COUNT - 1) == digit;
+    }
+
+    @Override
+    protected boolean containsDigitAtOtherCellUnchecked(int digit, int excludedIndex) {
+        for (int pairIndex = 0; pairIndex < PAIR_COUNT; pairIndex++) {
+            int firstIndex = pairIndex << 1;
+            int pairCode = pairCodeAt(pairIndex);
+            int firstDigit = firstDigit(pairCode);
+            if (firstIndex != excludedIndex && firstDigit == digit) {
+                return true;
+            }
+            int secondDigit = secondDigit(pairCode, firstDigit);
+            if (firstIndex + 1 != excludedIndex && secondDigit == digit) {
+                return true;
+            }
+        }
+        return excludedIndex != CELL_COUNT - 1 && readCellAt(CELL_COUNT - 1) == digit;
+    }
+
+    @Override
+    protected int countEmptyCellsUnchecked() {
+        int count = 0;
+        for (int pairIndex = 0; pairIndex < PAIR_COUNT; pairIndex++) {
+            int pairCode = pairCodeAt(pairIndex);
+            int firstDigit = firstDigit(pairCode);
+            if (firstDigit == EMPTY) {
+                count++;
+            }
+            if (secondDigit(pairCode, firstDigit) == EMPTY) {
+                count++;
+            }
+        }
+        if (readCellAt(CELL_COUNT - 1) == EMPTY) {
+            count++;
+        }
+        return count;
+    }
+
+    private int pairCodeAt(int pairIndex) {
+        return (packedCells >>> (pairIndex * BITS_PER_PAIR)) & PAIR_MASK;
+    }
+
+    private static int firstDigit(int pairCode) {
+        // Reciprocal multiplication gives floor(pairCode / 10) for codes 0 through 99.
+        return (pairCode * TENS_MULTIPLIER) >>> TENS_SHIFT;
+    }
+
+    private static int secondDigit(int pairCode, int firstDigit) {
+        return pairCode - firstDigit * PAIR_RADIX;
     }
 
     private void storeCell(int index, int value) {

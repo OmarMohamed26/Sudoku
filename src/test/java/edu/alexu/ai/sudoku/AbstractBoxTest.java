@@ -60,13 +60,18 @@ abstract class AbstractBoxTest {
         }
 
         assertEquals(0, box.emptyCellCount());
+        for (int digit = 1; digit <= Box.MAX; digit++) {
+            assertTrue(box.containsDigit(digit));
+        }
         for (int index = 0; index < Box.CELL_COUNT; index++) {
             assertEquals(Box.MAX - index, box.getCell(index / Box.SIZE, index % Box.SIZE));
         }
 
         box.setCell(0, 0, Box.EMPTY);
+        assertFalse(box.containsDigit(Box.MAX));
         box.setCell(Box.SIZE - 1, Box.SIZE - 1, Box.MAX);
 
+        assertTrue(box.containsDigit(Box.MAX));
         assertEquals(Box.MAX, box.getCell(Box.SIZE - 1, Box.SIZE - 1));
         assertEquals(1, box.emptyCellCount());
     }

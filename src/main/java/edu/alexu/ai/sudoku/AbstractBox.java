@@ -56,6 +56,19 @@ public abstract class AbstractBox implements Box {
     }
 
     /**
+     * Checks for a digit outside the cell being updated.
+     * Subclasses may override this with a representation-specific lookup.
+     */
+    protected boolean containsDigitAtOtherCellUnchecked(int digit, int excludedIndex) {
+        for (int index = 0; index < CELL_COUNT; index++) {
+            if (index != excludedIndex && readCellAt(index) == digit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Counts empty cells. Subclasses may override this with a
      * representation-specific count.
      */
@@ -77,8 +90,22 @@ public abstract class AbstractBox implements Box {
             throw new IllegalArgumentException("A box must contain exactly " + CELL_COUNT + " cells.");
         }
 
+        int seenDigits = 0;
+        for (int value : initialCells) {
+            if (value < EMPTY || value > MAX) {
+                throw new IllegalArgumentException("A cell value must be between " + EMPTY + " and " + MAX + ".");
+            }
+            if (value != EMPTY) {
+                int digitBit = 1 << value;
+                if ((seenDigits & digitBit) != 0) {
+                    throw new IllegalArgumentException("A digit cannot appear more than once in a box.");
+                }
+                seenDigits |= digitBit;
+            }
+        }
+
         for (int index = 0; index < CELL_COUNT; index++) {
-            setCellAtIndex(index, initialCells[index]);
+            writeCellAt(index, initialCells[index]);
         }
     }
 
@@ -86,7 +113,7 @@ public abstract class AbstractBox implements Box {
         if (value < EMPTY || value > MAX) {
             throw new IllegalArgumentException("A cell value must be between " + EMPTY + " and " + MAX + ".");
         }
-        if (value != EMPTY && containsDigitUnchecked(value) && readCellAt(index) != value) {
+        if (value != EMPTY && containsDigitAtOtherCellUnchecked(value, index)) {
             throw new IllegalArgumentException("A digit cannot appear more than once in a box.");
         }
         writeCellAt(index, value);
