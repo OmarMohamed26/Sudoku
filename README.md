@@ -26,6 +26,11 @@ candidate order; settings can be read or changed on an existing solver.
 `SudokuGenerator.generate(emptyCellCount)` uses randomized backtracking to fill
 a complete board, then removes exactly that many cells. This guarantees at
 least one solution; the empty-cell count does not guarantee a difficulty.
+`SudokuGenerator.generate(Difficulty)` rates candidates using the default naive
+solver's visited-node count. Its result includes the requested tier, measured
+tier, and node count. After 1,000 attempts it returns the closest candidate if
+an exact match was not found. These bands measure this solver's search effort,
+not human solving techniques.
 
 ## Test
 

@@ -25,6 +25,9 @@ public final class BacktrackingSolver {
     /** The heuristics used by subsequent calls to {@link #solve(Sudoku)}. */
     private EnumSet<Heuristic> heuristics;
 
+    /** Recursive search nodes visited during the most recent solve operation. */
+    private long lastSearchNodeCount;
+
     /**
      * Creates a solver with naive row-major search and ascending candidate order.
      * An empty heuristic set is equivalent to the naive strategy.
@@ -53,6 +56,16 @@ public final class BacktrackingSolver {
     }
 
     /**
+     * Returns the number of recursive search nodes visited by the most recent
+     * {@link #solve(Sudoku)} or {@link #isSolvable(Sudoku)} call.
+     *
+     * @return the number of visited search nodes
+     */
+    public long getLastSearchNodeCount() {
+        return lastSearchNodeCount;
+    }
+
+    /**
      * Replaces the heuristics used by subsequent solve calls.
      *
      * @param heuristics heuristics to enable; an empty set selects naive search
@@ -71,6 +84,7 @@ public final class BacktrackingSolver {
      */
     public boolean solve(Sudoku sudoku) {
         Objects.requireNonNull(sudoku, "sudoku");
+        lastSearchNodeCount = 0;
         return solveFrom(sudoku, 0);
     }
 
@@ -94,6 +108,7 @@ public final class BacktrackingSolver {
      * @return {@code true} if this branch leads to a solution
      */
     private boolean solveFrom(Sudoku sudoku, int firstCellIndex) {
+        lastSearchNodeCount++;
         boolean useMrv = heuristics.contains(Heuristic.MINIMUM_REMAINING_VALUES);
         int cellIndex = selectNextCell(sudoku, firstCellIndex);
         if (cellIndex == -1) {

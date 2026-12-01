@@ -112,7 +112,9 @@ class BacktrackingSolverTest {
                 {3, 4, 5, 2, 8, 6, 1, 7, 9}
         };
 
-        assertTrue(new BacktrackingSolver().solve(new Sudoku(solvedGrid)));
+        BacktrackingSolver solver = new BacktrackingSolver();
+        assertTrue(solver.solve(new Sudoku(solvedGrid)));
+        assertEquals(1, solver.getLastSearchNodeCount());
     }
 
     /** Verifies every combination of MRV, LCV, and forward checking can solve a puzzle. */
