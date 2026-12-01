@@ -78,18 +78,60 @@ public final class ArcConsistencyPropagator {
     }
 
     /**
-     * The outcome, final domains, and ordered reduction trace from one propagation run.
+     * One examined directed arc, including whether revision changed the source domain.
+     *
+     * @param row the row of the source variable
+     * @param column the column of the source variable
+     * @param peerRow the row of the peer variable
+     * @param peerColumn the column of the peer variable
+     * @param domainBefore the source domain before revision
+     * @param peerDomain the peer domain used during revision
+     * @param domainAfter the source domain after revision
+     */
+    public record ArcRevision(
+            int row,
+            int column,
+            int peerRow,
+            int peerColumn,
+            List<Integer> domainBefore,
+            List<Integer> peerDomain,
+            List<Integer> domainAfter) {
+        /** Creates an arc revision with immutable domain snapshots. */
+        public ArcRevision {
+            domainBefore = List.copyOf(domainBefore);
+            peerDomain = List.copyOf(peerDomain);
+            domainAfter = List.copyOf(domainAfter);
+        }
+
+        /**
+         * Indicates whether revising this arc removed values from its source domain.
+         *
+         * @return {@code true} if the domain changed
+         */
+        public boolean changed() {
+            return !domainBefore.equals(domainAfter);
+        }
+    }
+
+    /**
+     * The outcome, final domains, and ordered traces from one propagation run.
      *
      * @param status the propagation outcome
      * @param domains the final domain of each cell, in row-major order
      * @param reductions the ordered list of domain reductions
+     * @param arcRevisions the ordered record of every examined directed arc
      */
-    public record Result(Status status, List<DomainState> domains, List<DomainReduction> reductions) {
-        /** Creates a result with immutable trace and domain lists. */
+    public record Result(
+            Status status,
+            List<DomainState> domains,
+            List<DomainReduction> reductions,
+            List<ArcRevision> arcRevisions) {
+        /** Creates a result with immutable domain and trace lists. */
         public Result {
             Objects.requireNonNull(status, "status");
             domains = List.copyOf(domains);
             reductions = List.copyOf(reductions);
+            arcRevisions = List.copyOf(arcRevisions);
         }
     }
 
@@ -116,14 +158,15 @@ public final class ArcConsistencyPropagator {
         Objects.requireNonNull(sudoku, "sudoku");
         int[] domains = initializeDomains(sudoku);
         List<DomainReduction> reductions = new ArrayList<>();
+        List<ArcRevision> arcRevisions = new ArrayList<>();
 
-        if (!enforceArcConsistency(domains, reductions)) {
-            return new Result(Status.CONTRADICTION, snapshotDomains(domains), reductions);
+        if (!enforceArcConsistency(domains, reductions, arcRevisions)) {
+            return new Result(Status.CONTRADICTION, snapshotDomains(domains), reductions, arcRevisions);
         }
 
         assignSingletonDomains(sudoku, domains);
         Status status = sudoku.emptyCellCount() == 0 ? Status.SOLVED : Status.STALLED;
-        return new Result(status, snapshotDomains(domains), reductions);
+        return new Result(status, snapshotDomains(domains), reductions, arcRevisions);
     }
 
     /**
@@ -148,9 +191,13 @@ public final class ArcConsistencyPropagator {
      *
      * @param domains the domains to revise
      * @param reductions the trace to append domain changes to
+     * @param arcRevisions the trace to append every examined arc to
      * @return {@code true} if propagation reached a fixed point without contradiction
      */
-    private boolean enforceArcConsistency(int[] domains, List<DomainReduction> reductions) {
+    private boolean enforceArcConsistency(
+            int[] domains,
+            List<DomainReduction> reductions,
+            List<ArcRevision> arcRevisions) {
         Deque<Arc> arcs = new ArrayDeque<>();
         for (int cellIndex = 0; cellIndex < TOTAL_CELLS; cellIndex++) {
             for (int peerIndex : PEERS[cellIndex]) {
@@ -161,7 +208,9 @@ public final class ArcConsistencyPropagator {
         while (!arcs.isEmpty()) {
             Arc arc = arcs.removeFirst();
             int previousDomain = domains[arc.cellIndex()];
-            int revisedDomain = revise(previousDomain, domains[arc.peerIndex()]);
+            int peerDomain = domains[arc.peerIndex()];
+            int revisedDomain = revise(previousDomain, peerDomain);
+            arcRevisions.add(createArcRevision(arc, previousDomain, peerDomain, revisedDomain));
             if (revisedDomain == previousDomain) {
                 continue;
             }
@@ -221,6 +270,34 @@ public final class ArcConsistencyPropagator {
                 peerRow,
                 peerColumn,
                 digitsIn(previousDomain & ~revisedDomain),
+                digitsIn(revisedDomain));
+    }
+
+    /**
+     * Creates a trace event for an examined arc, including unchanged domains.
+     *
+     * @param arc the directed arc that was examined
+     * @param previousDomain the source domain before revision
+     * @param peerDomain the peer domain used during revision
+     * @param revisedDomain the source domain after revision
+     * @return the complete arc revision event
+     */
+    private ArcRevision createArcRevision(
+            Arc arc,
+            int previousDomain,
+            int peerDomain,
+            int revisedDomain) {
+        int row = arc.cellIndex() / Sudoku.BOARD_SIZE;
+        int column = arc.cellIndex() % Sudoku.BOARD_SIZE;
+        int peerRow = arc.peerIndex() / Sudoku.BOARD_SIZE;
+        int peerColumn = arc.peerIndex() % Sudoku.BOARD_SIZE;
+        return new ArcRevision(
+                row,
+                column,
+                peerRow,
+                peerColumn,
+                digitsIn(previousDomain),
+                digitsIn(peerDomain),
                 digitsIn(revisedDomain));
     }
 

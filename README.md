@@ -22,13 +22,15 @@ orders candidate digits, and `FORWARD_CHECKING` detects empty peer domains
 early. `ARC_CONSISTENCY` runs AC-3 before each search step and assigns singleton
 domains. An empty heuristic set selects naive row-major search with ascending
 candidate order and no optional propagation; settings can be read or changed
-on an existing solver.
+on an existing solver. When AC-3 is enabled, the solver records every directed
+arc it examines, including unchanged domains, for step-by-step inspection.
 `BacktrackingSolver.isSolvable` checks a board without modifying it, while
 `solve` continues to leave a found solution on the supplied board.
 `ArcConsistencyPropagator` applies AC-3 to the pairwise Sudoku constraints,
-records domain reductions, and assigns singleton domains. Its result reports
-whether propagation solved the board, found a contradiction, or stalled with
-unresolved cells; a later step can combine it with backtracking.
+records every examined directed arc (including unchanged domains), and assigns
+singleton domains. Its result reports whether propagation solved the board,
+found a contradiction, or stalled with unresolved cells; the backtracking solver
+can run it before each search step and exposes the ordered trace by search node.
 `SudokuGenerator.generate(emptyCellCount)` uses randomized backtracking to fill
 a complete board, then removes exactly that many cells. This guarantees at
 least one solution; the empty-cell count does not guarantee a difficulty.
@@ -47,7 +49,9 @@ mvn javafx:run
 ```
 
 The **Solve** tab accepts a puzzle and lets you select search heuristics,
-including AC-3 propagation; **Reset** restores the submitted puzzle after solving.
+including AC-3 propagation. After solving, its AC-3 panel shows each arc,
+the peer domain consulted, the source domain before and after revision, and
+whether that arc changed the domain. **Reset** restores the submitted puzzle.
 The **Play** tab rejects entries that are not currently legal candidates and
 **Reset** restores the loaded or saved starting puzzle. Use **Set current entries
 as puzzle** to mark manually entered clues as the starting state. The **Generate**

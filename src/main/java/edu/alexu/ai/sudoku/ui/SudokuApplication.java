@@ -1,5 +1,6 @@
 package edu.alexu.ai.sudoku.ui;
 
+import edu.alexu.ai.sudoku.ArcConsistencyPropagator;
 import edu.alexu.ai.sudoku.BacktrackingSolver;
 import edu.alexu.ai.sudoku.Box;
 import edu.alexu.ai.sudoku.Sudoku;
@@ -16,6 +17,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -23,6 +25,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 /** Desktop interface for solving, playing, and generating Sudoku puzzles. */
@@ -44,6 +47,10 @@ public final class SudokuApplication extends Application {
 
     /** Feedback shown in puzzle generation mode. */
     private final Label generationStatus = new Label("Generated puzzles are solvable; uniqueness is not guaranteed.");
+
+    /** Read-only log of every AC-3 arc revision performed by the solver. */
+    private final TextArea arcTrace = new TextArea(
+            "Enable AC-3 and solve a puzzle to see each arc check and domain change.");
 
     /** Button that starts puzzle generation. */
     private final Button generateButton = new Button("Generate puzzle");
@@ -151,9 +158,22 @@ public final class SudokuApplication extends Application {
 
         HBox heuristicOptions = new HBox(14, mrv, lcv, forwardChecking, arcConsistency);
         heuristicOptions.getStyleClass().add("control-row");
+        Label traceTitle = new Label("AC-3 propagation steps");
+        traceTitle.getStyleClass().add("trace-title");
+        arcTrace.setEditable(false);
+        arcTrace.setWrapText(false);
+        arcTrace.setPrefColumnCount(44);
+        arcTrace.setPrefRowCount(20);
+        VBox tracePanel = new VBox(8, traceTitle, arcTrace);
+        tracePanel.setPrefWidth(470);
+        HBox.setHgrow(arcTrace, Priority.ALWAYS);
+        VBox.setVgrow(arcTrace, Priority.ALWAYS);
+        HBox boardAndTrace = new HBox(18, solveBoard, tracePanel);
+        HBox.setHgrow(solveBoard, Priority.ALWAYS);
+        HBox.setHgrow(tracePanel, Priority.ALWAYS);
         HBox actions = new HBox(10, solveButton, resetButton, clearButton);
         actions.setAlignment(Pos.CENTER_LEFT);
-        VBox content = new VBox(14, title, description, heuristicOptions, solveBoard, actions, solveStatus);
+        VBox content = new VBox(14, title, description, heuristicOptions, boardAndTrace, actions, solveStatus);
         content.setAlignment(Pos.TOP_CENTER);
         content.setPadding(new Insets(20));
         VBox.setVgrow(solveBoard, Priority.ALWAYS);
@@ -294,6 +314,7 @@ public final class SudokuApplication extends Application {
         clearButton.setDisable(true);
         solveBoard.setInputsEnabled(false);
         showStatus(solveStatus, "Solving…", false);
+        arcTrace.setText("Running AC-3 and recording each directed arc...");
 
         Task<SolveResult> task = new Task<>() {
             @Override
@@ -302,12 +323,21 @@ public final class SudokuApplication extends Application {
                 long startTime = System.nanoTime();
                 boolean solved = solver.solve(sudoku);
                 long elapsedMillis = (System.nanoTime() - startTime) / 1_000_000;
-                return new SolveResult(sudoku, solved, solver.getLastSearchNodeCount(), elapsedMillis);
+                String trace = formatArcConsistencyTrace(
+                        solver.getLastArcConsistencyTrace(),
+                        useArcConsistency);
+                return new SolveResult(
+                        sudoku,
+                        solved,
+                        solver.getLastSearchNodeCount(),
+                        elapsedMillis,
+                        trace);
             }
         };
         task.setOnSucceeded(event -> {
             SolveResult result = task.getValue();
             solveBoard.load(result.board(), false);
+            arcTrace.setText(result.arcTrace());
             solveBoard.setInputsEnabled(true);
             solveButton.setDisable(false);
             resetButton.setDisable(false);
@@ -580,6 +610,70 @@ public final class SudokuApplication extends Application {
     }
 
     /**
+     * Formats every recorded AC-3 arc examination with its source and peer domains.
+     *
+     * @param steps the solver's ordered arc trace
+     * @param arcConsistencyEnabled whether AC-3 was selected for this solve
+     * @return a readable step-by-step trace
+     */
+    private String formatArcConsistencyTrace(
+            List<BacktrackingSolver.ArcConsistencyStep> steps,
+            boolean arcConsistencyEnabled) {
+        if (!arcConsistencyEnabled) {
+            return "AC-3 was not enabled for this solve.";
+        }
+
+        StringBuilder trace = new StringBuilder();
+        int changedCount = 0;
+        for (BacktrackingSolver.ArcConsistencyStep step : steps) {
+            if (step.revision().changed()) {
+                changedCount++;
+            }
+        }
+        trace.append("AC-3 examined ")
+                .append(steps.size())
+                .append(" directed arcs across ")
+                .append(steps.stream()
+                        .map(BacktrackingSolver.ArcConsistencyStep::searchNode)
+                        .distinct()
+                        .count())
+                .append(" search nodes; ")
+                .append(changedCount)
+                .append(" changed a domain, ")
+                .append(steps.size() - changedCount)
+                .append(" left it unchanged.")
+                .append(System.lineSeparator());
+        trace.append("Each step revises the first variable using the peer's current domain.")
+                .append(System.lineSeparator())
+                .append(System.lineSeparator());
+
+        int stepNumber = 1;
+        for (BacktrackingSolver.ArcConsistencyStep step : steps) {
+            ArcConsistencyPropagator.ArcRevision revision = step.revision();
+            trace.append(stepNumber++)
+                    .append(". Node ")
+                    .append(step.searchNode())
+                    .append(" | X(")
+                    .append(revision.row() + 1)
+                    .append(',')
+                    .append(revision.column() + 1)
+                    .append(") <- X(")
+                    .append(revision.peerRow() + 1)
+                    .append(',')
+                    .append(revision.peerColumn() + 1)
+                    .append(") | peer domain ")
+                    .append(revision.peerDomain())
+                    .append(" | source domain ")
+                    .append(revision.domainBefore())
+                    .append(" -> ")
+                    .append(revision.domainAfter())
+                    .append(revision.changed() ? " | CHANGED" : " | no change")
+                    .append(System.lineSeparator());
+        }
+        return trace.toString();
+    }
+
+    /**
      * Copies a Sudoku board into a new row-major cell array.
      *
      * @param sudoku the board to copy
@@ -602,8 +696,14 @@ public final class SudokuApplication extends Application {
      * @param solved whether a solution was found
      * @param searchNodes recursive search nodes visited
      * @param elapsedMillis elapsed solver time
+     * @param arcTrace formatted AC-3 arc trace or disabled message
      */
-    private record SolveResult(Sudoku board, boolean solved, long searchNodes, long elapsedMillis) {
+    private record SolveResult(
+            Sudoku board,
+            boolean solved,
+            long searchNodes,
+            long elapsedMillis,
+            String arcTrace) {
     }
 
     /**

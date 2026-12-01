@@ -170,6 +170,15 @@ class BacktrackingSolverTest {
 
             assertTrue(solver.solve(sudoku), heuristics.toString());
             assertEquals(0, sudoku.emptyCellCount(), heuristics.toString());
+            if (heuristics.contains(BacktrackingSolver.Heuristic.ARC_CONSISTENCY)) {
+                assertFalse(solver.getLastArcConsistencyTrace().isEmpty(), heuristics.toString());
+                assertTrue(solver.getLastArcConsistencyTrace().stream()
+                        .allMatch(step -> step.searchNode() > 0), heuristics.toString());
+                assertThrows(UnsupportedOperationException.class,
+                        () -> solver.getLastArcConsistencyTrace().clear());
+            } else {
+                assertTrue(solver.getLastArcConsistencyTrace().isEmpty(), heuristics.toString());
+            }
         }
     }
 

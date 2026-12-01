@@ -1,7 +1,9 @@
 package edu.alexu.ai.sudoku;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -25,6 +27,22 @@ public final class BacktrackingSolver {
         ARC_CONSISTENCY
     }
 
+    /**
+     * One AC-3 arc examination, associated with its recursive search node.
+     *
+     * @param searchNode the one-based recursive search node where the arc was examined
+     * @param revision the examined directed arc and its domain snapshots
+     */
+    public record ArcConsistencyStep(long searchNode, ArcConsistencyPropagator.ArcRevision revision) {
+        /** Creates a step and verifies its associated values. */
+        public ArcConsistencyStep {
+            if (searchNode < 1) {
+                throw new IllegalArgumentException("Search node must be positive.");
+            }
+            Objects.requireNonNull(revision, "revision");
+        }
+    }
+
     /** The heuristics used by subsequent calls to {@link #solve(Sudoku)}. */
     private EnumSet<Heuristic> heuristics;
 
@@ -33,6 +51,9 @@ public final class BacktrackingSolver {
 
     /** Recursive search nodes visited during the most recent solve operation. */
     private long lastSearchNodeCount;
+
+    /** Ordered AC-3 trace collected during the most recent solve operation. */
+    private final List<ArcConsistencyStep> lastArcConsistencyTrace = new ArrayList<>();
 
     /**
      * Creates a solver with naive row-major search and ascending candidate order.
@@ -72,6 +93,16 @@ public final class BacktrackingSolver {
     }
 
     /**
+     * Returns every directed arc examined by AC-3 during the most recent solve.
+     * The list is empty if arc consistency was not enabled.
+     *
+     * @return an immutable trace in solver execution order
+     */
+    public List<ArcConsistencyStep> getLastArcConsistencyTrace() {
+        return List.copyOf(lastArcConsistencyTrace);
+    }
+
+    /**
      * Replaces the heuristics used by subsequent solve calls.
      *
      * @param heuristics heuristics to enable; an empty set selects naive search
@@ -91,6 +122,7 @@ public final class BacktrackingSolver {
     public boolean solve(Sudoku sudoku) {
         Objects.requireNonNull(sudoku, "sudoku");
         lastSearchNodeCount = 0;
+        lastArcConsistencyTrace.clear();
         return solveFrom(sudoku, 0);
     }
 
@@ -118,11 +150,15 @@ public final class BacktrackingSolver {
         int[][] stateBeforePropagation = heuristics.contains(Heuristic.ARC_CONSISTENCY)
                 ? snapshotBoard(sudoku)
                 : null;
-        if (stateBeforePropagation != null
-                && arcConsistencyPropagator.propagate(sudoku).status()
-                == ArcConsistencyPropagator.Status.CONTRADICTION) {
-            restoreBoard(sudoku, stateBeforePropagation);
-            return false;
+        if (stateBeforePropagation != null) {
+            ArcConsistencyPropagator.Result propagation = arcConsistencyPropagator.propagate(sudoku);
+            for (ArcConsistencyPropagator.ArcRevision revision : propagation.arcRevisions()) {
+                lastArcConsistencyTrace.add(new ArcConsistencyStep(lastSearchNodeCount, revision));
+            }
+            if (propagation.status() == ArcConsistencyPropagator.Status.CONTRADICTION) {
+                restoreBoard(sudoku, stateBeforePropagation);
+                return false;
+            }
         }
 
         boolean useMrv = heuristics.contains(Heuristic.MINIMUM_REMAINING_VALUES);

@@ -39,6 +39,17 @@
     -fx-max-width: 720px;
 }
 
+.trace-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #172b4d;
+}
+
+.text-area {
+    -fx-font-family: monospace;
+    -fx-font-size: 12px;
+}
+
 .sudoku-board {
     -fx-background-color: white;
     -fx-border-color: #8492a6;

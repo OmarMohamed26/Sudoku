@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tests AC-3 domain reduction, singleton assignment, and contradiction reporting. */
@@ -27,6 +28,16 @@ class ArcConsistencyPropagatorTest {
                 result.domains().get(1).candidates());
         assertTrue(result.reductions().contains(new ArcConsistencyPropagator.DomainReduction(
                 0, 1, 0, 0, List.of(1), List.of(2, 3, 4, 5, 6, 7, 8, 9))));
+        assertTrue(result.arcRevisions().stream().anyMatch(revision ->
+                revision.row() == 0
+                        && revision.column() == 1
+                        && revision.peerRow() == 0
+                        && revision.peerColumn() == 0
+                        && revision.changed()
+                        && revision.domainBefore().contains(1)
+                        && !revision.domainAfter().contains(1)));
+        assertTrue(result.arcRevisions().stream().anyMatch(revision -> !revision.changed()));
+        assertThrows(UnsupportedOperationException.class, () -> result.arcRevisions().clear());
         assertEquals(
                 List.of(1, 2, 3, 4, 5, 6, 7, 8, 9),
                 result.domains().get(4 * Sudoku.BOARD_SIZE + 4).candidates());
@@ -88,6 +99,16 @@ class ArcConsistencyPropagatorTest {
 
         assertEquals(ArcConsistencyPropagator.Status.SOLVED, result.status());
         assertTrue(result.reductions().isEmpty());
+    }
+
+    /** Verifies the trace includes unchanged arc checks, not only domain reductions. */
+    @Test
+    void recordsEveryExaminedArcWhenNoDomainCanChange() {
+        ArcConsistencyPropagator.Result result =
+                new ArcConsistencyPropagator().propagate(new Sudoku());
+
+        assertEquals(Sudoku.BOARD_SIZE * Sudoku.BOARD_SIZE * 20, result.arcRevisions().size());
+        assertTrue(result.arcRevisions().stream().noneMatch(ArcConsistencyPropagator.ArcRevision::changed));
     }
 
     /**
