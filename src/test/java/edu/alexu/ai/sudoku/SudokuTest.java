@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/** Tests grid construction, mutation, constraints, and candidate calculation. */
 class SudokuTest {
+    /** Verifies a new board is empty and every digit is initially available. */
     @Test
     void newSudokuStartsEmpty() {
         Sudoku sudoku = new Sudoku();
@@ -23,6 +25,7 @@ class SudokuTest {
                 sudoku.candidateDigitsAt(0, 0));
     }
 
+    /** Verifies setting and clearing cells updates box queries and the empty count. */
     @Test
     void settingAndClearingCellsUpdatesBoxAndEmptyCount() {
         Sudoku sudoku = new Sudoku();
@@ -40,6 +43,7 @@ class SudokuTest {
         assertEquals(Sudoku.BOARD_SIZE * Sudoku.BOARD_SIZE, sudoku.emptyCellCount());
     }
 
+    /** Verifies duplicate digits are rejected in all three Sudoku units. */
     @Test
     void rejectsDuplicateDigitsInRowsColumnsAndBoxes() {
         Sudoku sudoku = new Sudoku();
@@ -55,6 +59,7 @@ class SudokuTest {
         assertEquals(Box.EMPTY, sudoku.getCell(1, 1));
     }
 
+    /** Verifies candidates exclude digits used in the row, column, and box. */
     @Test
     void candidatesExcludeDigitsUsedInTheRowColumnAndBox() {
         Sudoku sudoku = new Sudoku();
@@ -67,6 +72,7 @@ class SudokuTest {
         assertArrayEquals(new int[0], sudoku.candidateDigitsAt(0, 0));
     }
 
+    /** Verifies a cell can have no candidates when all digits are constrained. */
     @Test
     void returnsNoCandidatesWhenRowColumnAndBoxExcludeEveryDigit() {
         Sudoku sudoku = new Sudoku();
@@ -78,6 +84,7 @@ class SudokuTest {
         assertArrayEquals(new int[0], sudoku.candidateDigitsAt(0, 0));
     }
 
+    /** Verifies replacing a cell releases its previous digit for later use. */
     @Test
     void replacingCellValueReleasesItsPreviousDigit() {
         Sudoku sudoku = new Sudoku();
@@ -90,6 +97,7 @@ class SudokuTest {
         assertEquals(4, sudoku.getCell(0, 5));
     }
 
+    /** Verifies construction copies a valid grid and rejects malformed grids. */
     @Test
     void constructorCopiesAndValidatesInitialCells() {
         int[][] initialCells = new int[Sudoku.BOARD_SIZE][Sudoku.BOARD_SIZE];
@@ -119,6 +127,7 @@ class SudokuTest {
         assertThrows(IllegalArgumentException.class, () -> new Sudoku(invalidValue));
     }
 
+    /** Verifies public operations reject out-of-range coordinates and values. */
     @Test
     void rejectsInvalidCoordinatesAndValues() {
         Sudoku sudoku = new Sudoku();

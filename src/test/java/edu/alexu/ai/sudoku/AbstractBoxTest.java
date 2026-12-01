@@ -8,11 +8,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** Shared contract tests run against every {@link Box} implementation. */
 abstract class AbstractBoxTest {
+    /** Creates an empty box of the implementation under test. */
     protected abstract Box createBox();
 
+    /**
+     * Creates a box from the supplied row-major values.
+     *
+     * @param initialCells the nine cell values
+     * @return a box initialized with those values
+     */
     protected abstract Box createBox(int[] initialCells);
 
+    /** Verifies that a new box contains nine empty cells. */
     @Test
     void newBoxStartsWithNineEmptyCells() {
         Box box = createBox();
@@ -25,6 +34,7 @@ abstract class AbstractBoxTest {
         }
     }
 
+    /** Verifies that setting and clearing a cell updates all box queries. */
     @Test
     void settingAndClearingCellsUpdatesBox() {
         Box box = createBox();
@@ -41,6 +51,7 @@ abstract class AbstractBoxTest {
         assertEquals(Box.CELL_COUNT, box.emptyCellCount());
     }
 
+    /** Verifies missing digits are ordered and reflect later mutations. */
     @Test
     void reportsMissingDigitsInAscendingOrderAndUpdatesAfterMutations() {
         Box box = createBox();
@@ -56,6 +67,7 @@ abstract class AbstractBoxTest {
         assertArrayEquals(new int[]{1, 3, 4, 6, 7, 8}, box.missingDigits());
     }
 
+    /** Verifies duplicate digits are rejected without changing either cell. */
     @Test
     void duplicateDigitsAreRejectedWithoutChangingTheBox() {
         Box box = createBox();
@@ -67,6 +79,7 @@ abstract class AbstractBoxTest {
         assertEquals(Box.EMPTY, box.getCell(2, 2));
     }
 
+    /** Verifies values survive storage at every cell-field boundary. */
     @Test
     void storesDigitsAcrossAllCellFields() {
         Box box = createBox();
@@ -92,6 +105,7 @@ abstract class AbstractBoxTest {
         assertEquals(1, box.emptyCellCount());
     }
 
+    /** Verifies constructors copy their input and reject invalid initial values. */
     @Test
     void constructorCopiesAndValidatesInitialCells() {
         int[] initialCells = {1, 0, 0, 0, 5, 0, 0, 0, Box.MAX};
@@ -111,6 +125,7 @@ abstract class AbstractBoxTest {
                 () -> createBox(new int[]{Box.MAX + 1, 0, 0, 0, 0, 0, 0, 0, 0}));
     }
 
+    /** Verifies invalid coordinates and cell values are rejected. */
     @Test
     void rejectsInvalidCellValuesAndCoordinates() {
         Box box = createBox();
