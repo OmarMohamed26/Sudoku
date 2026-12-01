@@ -15,8 +15,12 @@ It can also return the candidate digits for an empty cell using all three constr
 `AbstractBox` provides shared validation and query behavior; `ArrayBox`,
 `LongNibbleBox`, and `PairPackedIntBox` provide different storage
 representations. Empty cells are represented by `0`.
-`BacktrackingSolver` provides a row-major backtracking solver that works in
-place and restores the board when it cannot find a solution.
+`BacktrackingSolver` provides in-place backtracking and restores the board
+when it cannot find a solution. Its `Heuristic` options can be combined:
+`MINIMUM_REMAINING_VALUES` selects the next cell, `LEAST_CONSTRAINING_VALUE`
+orders candidate digits, and `FORWARD_CHECKING` detects empty peer domains
+early. An empty heuristic set selects naive row-major search with ascending
+candidate order; settings can be read or changed on an existing solver.
 
 ## Test
 

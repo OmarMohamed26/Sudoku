@@ -2,8 +2,12 @@ package edu.alexu.ai.sudoku;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tests solving, failure, and state restoration in {@link BacktrackingSolver}. */
@@ -86,5 +90,69 @@ class BacktrackingSolverTest {
         };
 
         assertTrue(new BacktrackingSolver().solve(new Sudoku(solvedGrid)));
+    }
+
+    /** Verifies every combination of MRV, LCV, and forward checking can solve a puzzle. */
+    @Test
+    void solvesPuzzleWithEveryHeuristicCombination() {
+        BacktrackingSolver.Heuristic[] availableHeuristics = BacktrackingSolver.Heuristic.values();
+        int combinationCount = 1 << availableHeuristics.length;
+
+        for (int combination = 0; combination < combinationCount; combination++) {
+            EnumSet<BacktrackingSolver.Heuristic> heuristics =
+                    EnumSet.noneOf(BacktrackingSolver.Heuristic.class);
+            for (int bit = 0; bit < availableHeuristics.length; bit++) {
+                if ((combination & (1 << bit)) != 0) {
+                    heuristics.add(availableHeuristics[bit]);
+                }
+            }
+
+            Sudoku sudoku = new Sudoku(createPuzzle());
+            BacktrackingSolver solver = new BacktrackingSolver(heuristics);
+
+            assertTrue(solver.solve(sudoku), heuristics.toString());
+            assertEquals(0, sudoku.emptyCellCount(), heuristics.toString());
+        }
+    }
+
+    /** Verifies solver heuristic settings can be read and changed safely. */
+    @Test
+    void heuristicSettingsAreCopiedAndCanBeUpdated() {
+        BacktrackingSolver solver = new BacktrackingSolver();
+        EnumSet<BacktrackingSolver.Heuristic> requested =
+                EnumSet.of(BacktrackingSolver.Heuristic.MINIMUM_REMAINING_VALUES);
+        solver.setHeuristics(requested);
+        requested.clear();
+
+        assertEquals(Set.of(BacktrackingSolver.Heuristic.MINIMUM_REMAINING_VALUES), solver.getHeuristics());
+        assertThrows(UnsupportedOperationException.class,
+                () -> solver.getHeuristics().add(BacktrackingSolver.Heuristic.FORWARD_CHECKING));
+
+        solver.setHeuristics(Set.of(BacktrackingSolver.Heuristic.LEAST_CONSTRAINING_VALUE));
+        assertEquals(Set.of(BacktrackingSolver.Heuristic.LEAST_CONSTRAINING_VALUE), solver.getHeuristics());
+
+        solver.setHeuristics(Set.of());
+        assertTrue(solver.getHeuristics().isEmpty());
+        assertThrows(NullPointerException.class, () -> new BacktrackingSolver(null));
+        assertThrows(NullPointerException.class, () -> solver.setHeuristics(null));
+    }
+
+    /**
+     * Creates the easy puzzle used to exercise heuristic combinations.
+     *
+     * @return a fresh row-major puzzle grid
+     */
+    private int[][] createPuzzle() {
+        return new int[][]{
+                {5, 3, 0, 0, 7, 0, 0, 0, 0},
+                {6, 0, 0, 1, 9, 5, 0, 0, 0},
+                {0, 9, 8, 0, 0, 0, 0, 6, 0},
+                {8, 0, 0, 0, 6, 0, 0, 0, 3},
+                {4, 0, 0, 8, 0, 3, 0, 0, 1},
+                {7, 0, 0, 0, 2, 0, 0, 0, 6},
+                {0, 6, 0, 0, 0, 0, 2, 8, 0},
+                {0, 0, 0, 4, 1, 9, 0, 0, 5},
+                {0, 0, 0, 0, 8, 0, 0, 7, 9}
+        };
     }
 }

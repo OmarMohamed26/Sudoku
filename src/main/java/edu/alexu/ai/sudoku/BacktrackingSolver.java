@@ -1,14 +1,65 @@
 package edu.alexu.ai.sudoku;
 
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * Solves a {@link Sudoku} using row-major backtracking.
+ * Solves a {@link Sudoku} using backtracking with configurable search heuristics.
  * The solver reuses the supplied board and undoes failed choices.
  */
 public final class BacktrackingSolver {
-    /** Creates a stateless solver that searches cells in row-major order. */
+    /** Search heuristics that can be enabled independently or in combination. */
+    public enum Heuristic {
+        /** Selects the empty cell with the fewest candidates. */
+        MINIMUM_REMAINING_VALUES,
+
+        /** Tries candidate digits that constrain fewer peers before more restrictive digits. */
+        LEAST_CONSTRAINING_VALUE,
+
+        /** Rejects a choice immediately if it leaves a peer with no candidates. */
+        FORWARD_CHECKING
+    }
+
+    /** The heuristics used by subsequent calls to {@link #solve(Sudoku)}. */
+    private EnumSet<Heuristic> heuristics;
+
+    /**
+     * Creates a solver with naive row-major search and ascending candidate order.
+     * An empty heuristic set is equivalent to the naive strategy.
+     */
     public BacktrackingSolver() {
+        this(EnumSet.noneOf(Heuristic.class));
+    }
+
+    /**
+     * Creates a solver with the supplied heuristics.
+     *
+     * @param heuristics heuristics to enable; an empty set selects naive search
+     * @throws NullPointerException if the set or one of its elements is null
+     */
+    public BacktrackingSolver(Set<Heuristic> heuristics) {
+        setHeuristics(heuristics);
+    }
+
+    /**
+     * Returns the currently configured heuristics.
+     *
+     * @return an immutable copy of the enabled heuristics
+     */
+    public Set<Heuristic> getHeuristics() {
+        return Collections.unmodifiableSet(copyHeuristics(heuristics));
+    }
+
+    /**
+     * Replaces the heuristics used by subsequent solve calls.
+     *
+     * @param heuristics heuristics to enable; an empty set selects naive search
+     * @throws NullPointerException if the set or one of its elements is null
+     */
+    public void setHeuristics(Set<Heuristic> heuristics) {
+        this.heuristics = copyHeuristics(heuristics);
     }
 
     /**
@@ -26,25 +77,30 @@ public final class BacktrackingSolver {
     /**
      * Searches for a solution beginning at a row-major cell index.
      *
-     * @param sudoku    the board being solved
-     * @param cellIndex the next cell index to examine
+     * @param sudoku the board being solved
+     * @param firstCellIndex the next cell index for row-major search
      * @return {@code true} if this branch leads to a solution
      */
-    private boolean solveFrom(Sudoku sudoku, int cellIndex) {
-        while (cellIndex < Sudoku.BOARD_SIZE * Sudoku.BOARD_SIZE
-                && sudoku.getCell(cellIndex / Sudoku.BOARD_SIZE, cellIndex % Sudoku.BOARD_SIZE) != Box.EMPTY) {
-            cellIndex++;
-        }
-
-        if (cellIndex == Sudoku.BOARD_SIZE * Sudoku.BOARD_SIZE) {
+    private boolean solveFrom(Sudoku sudoku, int firstCellIndex) {
+        boolean useMrv = heuristics.contains(Heuristic.MINIMUM_REMAINING_VALUES);
+        int cellIndex = selectNextCell(sudoku, firstCellIndex);
+        if (cellIndex == -1) {
             return true;
         }
 
         int row = cellIndex / Sudoku.BOARD_SIZE;
         int column = cellIndex % Sudoku.BOARD_SIZE;
-        for (int digit : sudoku.candidateDigitsAt(row, column)) {
+        int[] candidates = sudoku.candidateDigitsAt(row, column);
+        if (heuristics.contains(Heuristic.LEAST_CONSTRAINING_VALUE)) {
+            orderCandidatesByImpact(sudoku, row, column, candidates);
+        }
+
+        for (int digit : candidates) {
             sudoku.setCell(row, column, digit);
-            if (solveFrom(sudoku, cellIndex + 1)) {
+            boolean branchIsConsistent = !heuristics.contains(Heuristic.FORWARD_CHECKING)
+                    || forwardCheck(sudoku, row, column);
+            int nextCellIndex = useMrv ? 0 : cellIndex + 1;
+            if (branchIsConsistent && solveFrom(sudoku, nextCellIndex)) {
                 return true;
             }
 
@@ -52,5 +108,131 @@ public final class BacktrackingSolver {
             sudoku.setCell(row, column, Box.EMPTY);
         }
         return false;
+    }
+
+    /**
+     * Selects the next empty cell, using row-major order or MRV.
+     *
+     * @param sudoku the board being solved
+     * @param firstCellIndex the first index to inspect for row-major search
+     * @return the selected row-major index, or -1 if the board is complete
+     */
+    private int selectNextCell(Sudoku sudoku, int firstCellIndex) {
+        boolean useMrv = heuristics.contains(Heuristic.MINIMUM_REMAINING_VALUES);
+        int startIndex = useMrv ? 0 : firstCellIndex;
+        int selectedIndex = -1;
+        int smallestDomain = Box.MAX + 1;
+
+        for (int index = startIndex; index < Sudoku.BOARD_SIZE * Sudoku.BOARD_SIZE; index++) {
+            int row = index / Sudoku.BOARD_SIZE;
+            int column = index % Sudoku.BOARD_SIZE;
+            if (sudoku.getCell(row, column) != Box.EMPTY) {
+                continue;
+            }
+            if (!useMrv) {
+                return index;
+            }
+
+            int candidateCount = sudoku.candidateDigitsAt(row, column).length;
+            if (candidateCount == 0) {
+                return index;
+            }
+            // Strict comparison keeps row-major order when candidate counts tie.
+            if (candidateCount < smallestDomain) {
+                selectedIndex = index;
+                smallestDomain = candidateCount;
+            }
+        }
+        return selectedIndex;
+    }
+
+    /**
+     * Orders a cell's candidates by how many peer domains contain each digit.
+     *
+     * @param sudoku the current board
+     * @param row the selected cell's row
+     * @param column the selected cell's column
+     * @param candidates the selected cell's candidates, reordered least constraining first
+     */
+    private void orderCandidatesByImpact(Sudoku sudoku, int row, int column, int[] candidates) {
+        int[] impactCounts = new int[Box.MAX + 1];
+        for (int otherRow = 0; otherRow < Sudoku.BOARD_SIZE; otherRow++) {
+            for (int otherColumn = 0; otherColumn < Sudoku.BOARD_SIZE; otherColumn++) {
+                if ((otherRow == row && otherColumn == column)
+                        || !sharesUnit(row, column, otherRow, otherColumn)
+                        || sudoku.getCell(otherRow, otherColumn) != Box.EMPTY) {
+                    continue;
+                }
+                for (int peerCandidate : sudoku.candidateDigitsAt(otherRow, otherColumn)) {
+                    impactCounts[peerCandidate]++;
+                }
+            }
+        }
+
+        for (int index = 1; index < candidates.length; index++) {
+            int candidate = candidates[index];
+            int candidateImpact = impactCounts[candidate];
+            int previousIndex = index - 1;
+            // Keeping ties in place preserves the original ascending digit order.
+            while (previousIndex >= 0 && impactCounts[candidates[previousIndex]] > candidateImpact) {
+                candidates[previousIndex + 1] = candidates[previousIndex];
+                previousIndex--;
+            }
+            candidates[previousIndex + 1] = candidate;
+        }
+    }
+
+    /**
+     * Checks that an assignment leaves every empty peer with at least one candidate.
+     *
+     * @param sudoku the board after the candidate was placed
+     * @param row the assigned cell's row
+     * @param column the assigned cell's column
+     * @return {@code true} if all empty peers still have nonempty domains
+     */
+    private boolean forwardCheck(Sudoku sudoku, int row, int column) {
+        for (int otherRow = 0; otherRow < Sudoku.BOARD_SIZE; otherRow++) {
+            for (int otherColumn = 0; otherColumn < Sudoku.BOARD_SIZE; otherColumn++) {
+                if ((otherRow == row && otherColumn == column)
+                        || !sharesUnit(row, column, otherRow, otherColumn)
+                        || sudoku.getCell(otherRow, otherColumn) != Box.EMPTY) {
+                    continue;
+                }
+                if (sudoku.candidateDigitsAt(otherRow, otherColumn).length == 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether two cells share a row, column, or 3x3 box.
+     *
+     * @param row the first cell's row
+     * @param column the first cell's column
+     * @param otherRow the second cell's row
+     * @param otherColumn the second cell's column
+     * @return {@code true} if the cells constrain one another
+     */
+    private boolean sharesUnit(int row, int column, int otherRow, int otherColumn) {
+        return row == otherRow
+                || column == otherColumn
+                || (row / Box.SIZE == otherRow / Box.SIZE
+                && column / Box.SIZE == otherColumn / Box.SIZE);
+    }
+
+    /**
+     * Makes an independent enum set from caller-provided heuristic settings.
+     *
+     * @param heuristics the settings to copy
+     * @return a mutable copy of the settings
+     * @throws NullPointerException if the set or one of its elements is null
+     */
+    private static EnumSet<Heuristic> copyHeuristics(Set<Heuristic> heuristics) {
+        Objects.requireNonNull(heuristics, "heuristics");
+        EnumSet<Heuristic> copy = EnumSet.noneOf(Heuristic.class);
+        copy.addAll(heuristics);
+        return copy;
     }
 }
