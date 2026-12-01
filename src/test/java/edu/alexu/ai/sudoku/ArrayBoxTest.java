@@ -5,4 +5,9 @@ class ArrayBoxTest extends AbstractBoxTest {
     protected Box createBox() {
         return new ArrayBox();
     }
+
+    @Override
+    protected Box createBox(int[] initialCells) {
+        return new ArrayBox(initialCells);
+    }
 }

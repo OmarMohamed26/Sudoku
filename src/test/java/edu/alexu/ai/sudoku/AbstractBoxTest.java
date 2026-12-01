@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 abstract class AbstractBoxTest {
     protected abstract Box createBox();
 
+    protected abstract Box createBox(int[] initialCells);
+
     @Test
     void newBoxStartsWithNineEmptyCells() {
         Box box = createBox();
@@ -47,6 +49,45 @@ abstract class AbstractBoxTest {
 
         assertEquals(4, box.getCell(0, 0));
         assertEquals(Box.EMPTY, box.getCell(2, 2));
+    }
+
+    @Test
+    void storesDigitsAcrossAllCellFields() {
+        Box box = createBox();
+
+        for (int index = 0; index < Box.CELL_COUNT; index++) {
+            box.setCell(index / Box.SIZE, index % Box.SIZE, Box.MAX - index);
+        }
+
+        assertEquals(0, box.emptyCellCount());
+        for (int index = 0; index < Box.CELL_COUNT; index++) {
+            assertEquals(Box.MAX - index, box.getCell(index / Box.SIZE, index % Box.SIZE));
+        }
+
+        box.setCell(0, 0, Box.EMPTY);
+        box.setCell(Box.SIZE - 1, Box.SIZE - 1, Box.MAX);
+
+        assertEquals(Box.MAX, box.getCell(Box.SIZE - 1, Box.SIZE - 1));
+        assertEquals(1, box.emptyCellCount());
+    }
+
+    @Test
+    void constructorCopiesAndValidatesInitialCells() {
+        int[] initialCells = {1, 0, 0, 0, 5, 0, 0, 0, Box.MAX};
+        Box box = createBox(initialCells);
+        initialCells[0] = 8;
+
+        assertEquals(1, box.getCell(0, 0));
+        assertEquals(5, box.getCell(1, 1));
+        assertEquals(Box.MAX, box.getCell(2, 2));
+        assertEquals(6, box.emptyCellCount());
+
+        assertThrows(IllegalArgumentException.class, () -> createBox(null));
+        assertThrows(IllegalArgumentException.class, () -> createBox(new int[]{1, 2, 3}));
+        assertThrows(IllegalArgumentException.class,
+                () -> createBox(new int[]{1, 1, 0, 0, 0, 0, 0, 0, 0}));
+        assertThrows(IllegalArgumentException.class,
+                () -> createBox(new int[]{Box.MAX + 1, 0, 0, 0, 0, 0, 0, 0, 0}));
     }
 
     @Test
