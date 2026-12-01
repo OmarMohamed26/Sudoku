@@ -3,8 +3,9 @@
 Java 25 and Maven backend project for the Sudoku CSP assignment. The GUI is
 intentionally postponed until the backend is implemented.
 
-`Box` defines the 3x3 box operations. Implementations include `ArrayBox`,
-`LongNibbleBox`, and `PairPackedIntBox`. Empty cells are represented by `0`.
+`Box` defines the 3x3 box operations. `AbstractBox` provides shared validation
+and query behavior; `ArrayBox`, `LongNibbleBox`, and `PairPackedIntBox` provide
+different storage representations. Empty cells are represented by `0`.
 
 ## Test
 
