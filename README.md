@@ -23,6 +23,10 @@ early. An empty heuristic set selects naive row-major search with ascending
 candidate order; settings can be read or changed on an existing solver.
 `BacktrackingSolver.isSolvable` checks a board without modifying it, while
 `solve` continues to leave a found solution on the supplied board.
+`ArcConsistencyPropagator` applies AC-3 to the pairwise Sudoku constraints,
+records domain reductions, and assigns singleton domains. Its result reports
+whether propagation solved the board, found a contradiction, or stalled with
+unresolved cells; a later step can combine it with backtracking.
 `SudokuGenerator.generate(emptyCellCount)` uses randomized backtracking to fill
 a complete board, then removes exactly that many cells. This guarantees at
 least one solution; the empty-cell count does not guarantee a difficulty.
