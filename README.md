@@ -10,6 +10,7 @@ The `sudoku.properties` file selects the Box storage implementation with
 read from the process working directory, so the implementation can be changed
 without rebuilding the jar. Set the `sudoku.config` system property to use a
 different configuration-file path. If the file is absent, `array` is used.
+It can also return the candidate digits for an empty cell using all three constraints.
 `Box` defines the box operations, including querying missing digits.
 `AbstractBox` provides shared validation and query behavior; `ArrayBox`,
 `LongNibbleBox`, and `PairPackedIntBox` provide different storage

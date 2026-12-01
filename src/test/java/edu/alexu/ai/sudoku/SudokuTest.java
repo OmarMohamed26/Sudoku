@@ -19,6 +19,8 @@ class SudokuTest {
         }
         assertArrayEquals(new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9},
                 sudoku.missingDigitsInBox(0, 0));
+        assertArrayEquals(new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9},
+                sudoku.candidateDigitsAt(0, 0));
     }
 
     @Test
@@ -51,6 +53,29 @@ class SudokuTest {
         assertEquals(Box.EMPTY, sudoku.getCell(0, 5));
         assertEquals(Box.EMPTY, sudoku.getCell(5, 0));
         assertEquals(Box.EMPTY, sudoku.getCell(1, 1));
+    }
+
+    @Test
+    void candidatesExcludeDigitsUsedInTheRowColumnAndBox() {
+        Sudoku sudoku = new Sudoku();
+        sudoku.setCell(0, 0, 1);
+        sudoku.setCell(1, 1, 2);
+        sudoku.setCell(0, 4, 4);
+        sudoku.setCell(5, 2, 5);
+
+        assertArrayEquals(new int[]{3, 6, 7, 8, 9}, sudoku.candidateDigitsAt(0, 2));
+        assertArrayEquals(new int[0], sudoku.candidateDigitsAt(0, 0));
+    }
+
+    @Test
+    void returnsNoCandidatesWhenRowColumnAndBoxExcludeEveryDigit() {
+        Sudoku sudoku = new Sudoku();
+        for (int column = 1; column < Sudoku.BOARD_SIZE; column++) {
+            sudoku.setCell(0, column, column);
+        }
+        sudoku.setCell(1, 0, Box.MAX);
+
+        assertArrayEquals(new int[0], sudoku.candidateDigitsAt(0, 0));
     }
 
     @Test
@@ -103,5 +128,7 @@ class SudokuTest {
         assertThrows(IndexOutOfBoundsException.class, () -> sudoku.setCell(Sudoku.BOARD_SIZE, 0, 1));
         assertThrows(IllegalArgumentException.class, () -> sudoku.setCell(0, 0, Box.MAX + 1));
         assertThrows(IndexOutOfBoundsException.class, () -> sudoku.missingDigitsInBox(0, Box.SIZE));
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> sudoku.candidateDigitsAt(Sudoku.BOARD_SIZE, 0));
     }
 }

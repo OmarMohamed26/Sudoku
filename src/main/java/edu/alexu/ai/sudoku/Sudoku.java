@@ -9,6 +9,7 @@ public final class Sudoku {
     private static final int BOXES_PER_ROW = Box.SIZE;
     public static final int BOARD_SIZE = BOXES_PER_ROW * Box.SIZE;
     private static final int BOX_COUNT = BOXES_PER_ROW * BOXES_PER_ROW;
+    private static final int ALL_DIGITS_MASK = (1 << (Box.MAX + 1)) - 2;
 
     private final Box[] boxes;
 
@@ -87,6 +88,46 @@ public final class Sudoku {
     public int[] missingDigitsInBox(int boxRow, int boxColumn) {
         checkBoxCoordinates(boxRow, boxColumn);
         return boxFor(boxRow * Box.SIZE, boxColumn * Box.SIZE).missingDigits();
+    }
+
+    /**
+     * Returns the digits that may be placed in an empty cell, in ascending order.
+     * An already-filled cell has no candidates.
+     *
+     * @throws IndexOutOfBoundsException if either coordinate is outside 0 to 8
+     */
+    public int[] candidateDigitsAt(int row, int column) {
+        checkCoordinates(row, column);
+        if (getCell(row, column) != Box.EMPTY) {
+            return new int[0];
+        }
+
+        int usedDigits = 0;
+        for (int index = 0; index < BOARD_SIZE; index++) {
+            int rowDigit = getCell(row, index);
+            int columnDigit = getCell(index, column);
+            if (rowDigit != Box.EMPTY) {
+                usedDigits |= 1 << rowDigit;
+            }
+            if (columnDigit != Box.EMPTY) {
+                usedDigits |= 1 << columnDigit;
+            }
+        }
+
+        int boxMissingDigits = 0;
+        for (int digit : boxFor(row, column).missingDigits()) {
+            boxMissingDigits |= 1 << digit;
+        }
+
+        int candidatesMask = ALL_DIGITS_MASK & ~usedDigits & boxMissingDigits;
+        int[] candidates = new int[Integer.bitCount(candidatesMask)];
+        int candidateIndex = 0;
+        for (int digit = 1; digit <= Box.MAX; digit++) {
+            if ((candidatesMask & (1 << digit)) != 0) {
+                candidates[candidateIndex++] = digit;
+            }
+        }
+        return candidates;
     }
 
     private boolean digitAppearsInRow(int row, int excludedColumn, int digit) {
