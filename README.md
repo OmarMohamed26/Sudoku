@@ -15,6 +15,8 @@ It can also return the candidate digits for an empty cell using all three constr
 `AbstractBox` provides shared validation and query behavior; `ArrayBox`,
 `LongNibbleBox`, and `PairPackedIntBox` provide different storage
 representations. Empty cells are represented by `0`.
+`BacktrackingSolver` provides a row-major backtracking solver that works in
+place and restores the board when it cannot find a solution.
 
 ## Test
 
