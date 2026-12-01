@@ -1,7 +1,7 @@
 # Sudoku CSP Lab
 
-Java 25 and Maven backend project for the Sudoku CSP assignment. The GUI is
-intentionally postponed until the backend is implemented.
+Java 25 and Maven application for the Sudoku CSP assignment, with a JavaFX
+interface for solving, playing, and generating puzzles.
 
 `Sudoku` represents the 9x9 grid as nine `Box` instances. It enforces
 row/column uniqueness, while each box enforces uniqueness within its 3x3 area.
@@ -37,6 +37,22 @@ solver's visited-node count. Its result includes the requested tier, measured
 tier, and node count. After 1,000 attempts it returns the closest candidate if
 an exact match was not found. These bands measure this solver's search effort,
 not human solving techniques.
+
+## Run the application
+
+Launch the JavaFX desktop application with Maven:
+
+```sh
+mvn javafx:run
+```
+
+The **Solve** tab accepts a puzzle and lets you select search heuristics,
+including AC-3 propagation; **Reset** restores the submitted puzzle after solving.
+The **Play** tab rejects entries that are not currently legal candidates and
+**Reset** restores the loaded or saved starting puzzle. Use **Set current entries
+as puzzle** to mark manually entered clues as the starting state. The **Generate**
+tab creates puzzles by difficulty or by empty-cell count; generated puzzles are
+guaranteed solvable but are not required to have a unique solution.
 
 ## Test
 

@@ -1,0 +1,88 @@
+.app-root {
+    -fx-background-color: #f3f6fa;
+    -fx-font-family: "SansSerif";
+}
+
+.app-heading {
+    -fx-padding: 22 28 18 28;
+    -fx-background-color: #172b4d;
+}
+
+.app-title {
+    -fx-font-size: 25px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.app-subtitle {
+    -fx-font-size: 13px;
+    -fx-text-fill: #d7e2f1;
+}
+
+.tab-pane {
+    -fx-padding: 8 16 16 16;
+}
+
+.tab-pane .tab-header-area .tab-header-background {
+    -fx-background-color: #e6ecf4;
+}
+
+.section-title {
+    -fx-font-size: 21px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #172b4d;
+}
+
+.description {
+    -fx-font-size: 13px;
+    -fx-text-fill: #53657d;
+    -fx-max-width: 720px;
+}
+
+.sudoku-board {
+    -fx-background-color: white;
+    -fx-border-color: #8492a6;
+    -fx-border-width: 2px;
+}
+
+.sudoku-cell {
+    -fx-font-size: 20px;
+    -fx-text-fill: #172b4d;
+    -fx-background-radius: 0;
+    -fx-padding: 2px;
+}
+
+.given-cell {
+    -fx-font-weight: bold;
+    -fx-background-color: #eaf0f7;
+}
+
+.conflict-cell {
+    -fx-background-color: #ffe1df;
+    -fx-text-fill: #b42318;
+}
+
+.control-row {
+    -fx-alignment: center-left;
+    -fx-padding: 4 0 4 0;
+}
+
+.primary-button {
+    -fx-background-color: #1769aa;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.primary-button:hover {
+    -fx-background-color: #0e548c;
+}
+
+.status-success {
+    -fx-text-fill: #246b45;
+    -fx-font-size: 13px;
+}
+
+.status-error {
+    -fx-text-fill: #b42318;
+    -fx-font-size: 13px;
+}
